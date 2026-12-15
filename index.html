@@ -1,0 +1,118 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NORSK — Learn Norwegian</title>
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: #101114;
+      color: #eeeeef;
+      font-family: system-ui, sans-serif;
+    }
+
+    header {
+      padding: 24px 7%;
+      border-bottom: 1px solid #292a30;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    header h1 {
+      margin: 0;
+      letter-spacing: 4px;
+      font-size: 25px;
+    }
+
+    header span { color: #999ba5; font-size: 13px; }
+
+    main {
+      max-width: 900px;
+      margin: 65px auto;
+      padding: 0 24px;
+    }
+
+    .eyebrow {
+      color: #9b9da8;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      font-size: 12px;
+    }
+
+    h2 { font-size: 36px; margin: 12px 0; }
+
+    .intro {
+      color: #a8a9b2;
+      line-height: 1.7;
+      max-width: 600px;
+    }
+
+    .lesson {
+      margin-top: 40px;
+      padding: 28px;
+      border: 1px solid #34353d;
+      border-radius: 14px;
+      background: #191a20;
+    }
+
+    .lesson h3 { margin-top: 8px; font-size: 22px; }
+
+    button {
+      background: #eeeeef;
+      color: #151519;
+      border: none;
+      border-radius: 8px;
+      padding: 12px 20px;
+      font-size: 14px;
+      font-weight: 650;
+      cursor: pointer;
+    }
+
+    button:hover { background: #c9cad0; }
+
+    footer {
+      margin-top: 70px;
+      color: #777984;
+      font-size: 12px;
+    }
+  </style>
+</head>
+
+<body>
+  <header>
+    <h1>NORSK</h1>
+    <span>Norwegian, properly learned.</span>
+  </header>
+
+  <main>
+    <div class="eyebrow">Bokmål · Beginner course</div>
+    <h2>Learn Norwegian.</h2>
+    <p class="intro">
+      A structured Norwegian course built around understanding,
+      not memorizing. Learn the rules, understand the language,
+      and put your knowledge to the test.
+    </p>
+
+    <section class="lesson">
+      <div class="eyebrow">Your course</div>
+      <h3>Foundations</h3>
+      <p class="intro">
+        Start from absolute zero. Learn how Norwegian sentences
+        work before building your vocabulary.
+      </p>
+      <button onclick="alert('Your first lesson is coming soon!')">
+        Explore lessons
+      </button>
+    </section>
+
+    <footer>
+      NORSK · A personal Norwegian learning project
+    </footer>
+  </main>
+</body>
+</html>
