@@ -1,76 +1,103 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>NORSK — Learn Norwegian</title>
-  <style>
-    * { box-sizing: border-box; }
-    body { margin: 0; background: #101114; color: #eeeeef; font-family: system-ui, sans-serif; }
-    header { padding: 24px 7%; border-bottom: 1px solid #292a30; display: flex; justify-content: space-between; align-items: center; gap: 16px; }
-    header a { color: inherit; text-decoration: none; font-size: 25px; font-weight: 700; letter-spacing: 4px; }
-    header span, footer { color: #999ba5; font-size: 13px; }
-    main { max-width: 700px; margin: 48px auto; padding: 0 24px; }
-    h2 { font-size: 34px; margin: 12px 0; }
-    p { color: #a8a9b2; line-height: 1.7; }
-    .lesson { display: block; margin-top: 14px; padding: 20px; border: 1px solid #34353d; border-radius: 12px; background: #191a20; color: inherit; text-decoration: none; }
-    .lesson:hover { border-color: #777984; }
-    .lesson small { display: block; color: #999ba5; margin-bottom: 6px; }
-    .back { color: #c9cad0; }
-    footer { margin-top: 60px; }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NORSK — Learn Norwegian</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101114;color:#eeeeef;font-family:system-ui,sans-serif;line-height:1.6}
+header{padding:20px 7%;border-bottom:1px solid #292a30}
+a{color:inherit}
+header a{text-decoration:none;font-size:25px;font-weight:700;letter-spacing:4px}
+main{max-width:700px;margin:32px auto;padding:0 20px}
+.card{display:block;margin:14px 0;padding:20px;border:1px solid #34353d;border-radius:12px;background:#191a20;text-decoration:none}
+button,input{font:inherit;font-size:16px;border-radius:8px;padding:10px 16px;margin:8px 8px 0 0}
+button{border:0;background:#eeeeef;color:#151519;cursor:pointer}
+input{width:100%;background:#101114;color:#fff;border:1px solid #55565f}
+.muted{color:#a8a9b2}.good{color:#8fd19e}.bad{color:#f0a0a0}
+</style>
 </head>
 <body>
-  <header>
-    <a href="#">NORSK</a>
-    <span>Norwegian, properly learned.</span>
-  </header>
+<header><a href="#">NORSK</a></header>
+<main id="page"></main>
+<script src="lesson0.js"></script>
+<script>
+const L = window.LESSON0, page = document.getElementById("page");
+const titles = ["First letters and words","Sentences, pronouns and verbs","Negation and joining words","Nouns and articles","Everyday vocabulary","Questions","Adjectives","Present tense","Combining sentences"];
+const names = {learn:"1. Learn together",practice:"2. Practice",challenge:"3. Challenge",test:"4. Test"};
+let queue, stage, score, total, missed;
+const clean = s => s.toLowerCase().replace(/[.,!?]/g," ").replace(/\s+/g," ").trim();
+const mix = a => a.map(v=>[Math.random(),v]).sort((x,y)=>x[0]-y[0]).map(p=>p[1]);
+const best = v => { try { if (v !== undefined) localStorage.setItem("best0", v); return Number(localStorage.getItem("best0")) || 0; } catch { return 0; } };
 
-  <main>
-    <div id="page"></div>
-    <footer>NORSK · A personal Norwegian learning project</footer>
-  </main>
+function show() {
+  const [, n, s] = location.hash.match(/^#lesson-(\d)(?:-(\w+))?$/) || [];
+  window.scrollTo(0,0);
+  if (n === undefined) {
+    page.innerHTML = "<h2>Learn Norwegian.</h2>" + titles.map((t,i) => `<a class="card" href="#lesson-${i}">Lesson ${i}<br><b>${t}</b>${i===0 && best()>=90 ? " ★" : ""}</a>`).join("");
+  } else if (n !== "0") {
+    page.innerHTML = `<a href="#">← All lessons</a><h2>${titles[n]}</h2><p>Not written yet.</p>`;
+  } else if (!names[s]) {
+    page.innerHTML = `<a href="#">← All lessons</a><h2>${titles[0]}</h2><p class="muted">Best test score: ${best()}%. Get 90% for a ★.</p>` + Object.keys(names).map(k => `<a class="card" href="#lesson-0-${k}">${names[k]}</a>`).join("");
+  } else start(s);
+}
 
-  <script>
-    // Each lesson: [title, short description]
-    const lessons = [
-      ["Sentences, pronouns and verbs", "jeg, du, han, hun, er, har"],
-      ["Negation and joining words", "ikke, og, men, kan, vil"],
-      ["Nouns and articles", "en, ei, et and noun endings"],
-      ["Everyday vocabulary", "Animals, objects, people, places"],
-      ["Questions", "Question words and word order"],
-      ["Adjectives", "Describing things"],
-      ["Present tense", "Common verbs"],
-      ["Combining sentences", "Expressing more complex ideas"]
-    ];
+function start(s) {
+  stage = s; score = 0; missed = [];
+  if (s === "learn") queue = L.learn.flatMap(p => p.qs.map(q => ({...q, part:p})));
+  else if (s === "test") queue = mix([...L.learn.flatMap(p=>p.qs), ...L.practice, ...L.challenge]).slice(0,12);
+  else queue = mix([...L[s]]);
+  total = queue.length;
+  ask();
+}
 
-    function show() {
-      const page = document.getElementById("page");
-      const number = Number(location.hash.replace("#lesson-", ""));
-      const lesson = lessons[number - 1];
-
-      if (lesson) {
-        page.innerHTML = `
-          <a class="back" href="#">← All lessons</a>
-          <h2>${lesson[0]}</h2>
-          <p>${lesson[1]}</p>
-          <p>This lesson hasn't been written yet.</p>`;
-      } else {
-        page.innerHTML = `
-          <h2>Learn Norwegian.</h2>
-          <p>Start from absolute zero. Every lesson is open.</p>
-          ${lessons.map((item, i) => `
-            <a class="lesson" href="#lesson-${i + 1}">
-              <small>Lesson ${i + 1}</small>
-              <strong>${item[0]}</strong>
-              <p>${item[1]}</p>
-            </a>`).join("")}`;
-      }
-      window.scrollTo(0, 0);
+function ask() {
+  const back = `<a href="#lesson-0">← Lesson 0</a>`;
+  if (!queue.length) {
+    let out = back + "<h2>Done!</h2>";
+    if (stage === "test") {
+      const pct = Math.round(score/total*100);
+      best(Math.max(pct, best()));
+      out += `<p>You scored ${pct}%.</p>` + missed.map(q => `<p>Review: ${q.q} → <b>${q.a[0]}</b></p>`).join("");
     }
+    page.innerHTML = out + `<button id="again">Do it again</button>`;
+    document.getElementById("again").onclick = () => start(stage);
+    return;
+  }
+  const q = queue[0];
+  page.innerHTML = `${back}<h3>${names[stage]}</h3><p class="muted">${queue.length} left</p>
+    ${q.part ? `<div class="card"><b>${q.part.t}</b><br>${q.part.x}</div>` : ""}
+    <p><b>${q.q}</b></p>
+    ${stage==="learn" ? `<p class="muted">Hint: ${q.h}</p>` : ""}
+    <input id="in" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+    <div>${["æ","ø","å"].map(c=>`<button class="key">${c}</button>`).join("")}</div>
+    <button id="go">Check</button>${stage==="practice" ? `<button id="hint">Hint</button>` : ""}
+    <div id="out"></div>`;
+  const input = document.getElementById("in"), go = document.getElementById("go"), out = document.getElementById("out");
+  let answered = false;
+  page.querySelectorAll(".key").forEach(b => b.onclick = () => { input.setRangeText(b.textContent, input.selectionStart, input.selectionEnd, "end"); input.focus(); });
+  const hint = document.getElementById("hint");
+  if (hint) hint.onclick = () => out.textContent = "Hint: " + q.h;
+  const check = () => {
+    if (answered) return ask();
+    if (!clean(input.value)) return;
+    answered = true;
+    const ok = q.a.some(a => clean(a) === clean(input.value));
+    queue.shift();
+    if (ok) score++;
+    else if (stage === "test") missed.push(q);
+    else queue.push(q);
+    out.innerHTML = ok ? `<p class="good">Correct!</p>` : `<p class="bad">Not quite. Answer: <b>${q.a[0]}</b>. Check spelling and word order.</p>`;
+    go.textContent = "Next";
+  };
+  go.onclick = check;
+  input.onkeydown = e => { if (e.key === "Enter") check(); };
+  input.focus();
+}
 
-    window.addEventListener("hashchange", show);
-    show();
-  </script>
+window.addEventListener("hashchange", show);
+show();
+</script>
 </body>
 </html>
