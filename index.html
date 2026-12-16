@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -7,112 +6,71 @@
   <title>NORSK — Learn Norwegian</title>
   <style>
     * { box-sizing: border-box; }
-
-    body {
-      margin: 0;
-      background: #101114;
-      color: #eeeeef;
-      font-family: system-ui, sans-serif;
-    }
-
-    header {
-      padding: 24px 7%;
-      border-bottom: 1px solid #292a30;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-
-    header h1 {
-      margin: 0;
-      letter-spacing: 4px;
-      font-size: 25px;
-    }
-
-    header span { color: #999ba5; font-size: 13px; }
-
-    main {
-      max-width: 900px;
-      margin: 65px auto;
-      padding: 0 24px;
-    }
-
-    .eyebrow {
-      color: #9b9da8;
-      text-transform: uppercase;
-      letter-spacing: 2px;
-      font-size: 12px;
-    }
-
-    h2 { font-size: 36px; margin: 12px 0; }
-
-    .intro {
-      color: #a8a9b2;
-      line-height: 1.7;
-      max-width: 600px;
-    }
-
-    .lesson {
-      margin-top: 40px;
-      padding: 28px;
-      border: 1px solid #34353d;
-      border-radius: 14px;
-      background: #191a20;
-    }
-
-    .lesson h3 { margin-top: 8px; font-size: 22px; }
-
-    button {
-      background: #eeeeef;
-      color: #151519;
-      border: none;
-      border-radius: 8px;
-      padding: 12px 20px;
-      font-size: 14px;
-      font-weight: 650;
-      cursor: pointer;
-    }
-
-    button:hover { background: #c9cad0; }
-
-    footer {
-      margin-top: 70px;
-      color: #777984;
-      font-size: 12px;
-    }
+    body { margin: 0; background: #101114; color: #eeeeef; font-family: system-ui, sans-serif; }
+    header { padding: 24px 7%; border-bottom: 1px solid #292a30; display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+    header a { color: inherit; text-decoration: none; font-size: 25px; font-weight: 700; letter-spacing: 4px; }
+    header span, footer { color: #999ba5; font-size: 13px; }
+    main { max-width: 700px; margin: 48px auto; padding: 0 24px; }
+    h2 { font-size: 34px; margin: 12px 0; }
+    p { color: #a8a9b2; line-height: 1.7; }
+    .lesson { display: block; margin-top: 14px; padding: 20px; border: 1px solid #34353d; border-radius: 12px; background: #191a20; color: inherit; text-decoration: none; }
+    .lesson:hover { border-color: #777984; }
+    .lesson small { display: block; color: #999ba5; margin-bottom: 6px; }
+    .back { color: #c9cad0; }
+    footer { margin-top: 60px; }
   </style>
 </head>
-
 <body>
   <header>
-    <h1>NORSK</h1>
+    <a href="#">NORSK</a>
     <span>Norwegian, properly learned.</span>
   </header>
 
   <main>
-    <div class="eyebrow">Bokmål · Beginner course</div>
-    <h2>Learn Norwegian.</h2>
-    <p class="intro">
-      A structured Norwegian course built around understanding,
-      not memorizing. Learn the rules, understand the language,
-      and put your knowledge to the test.
-    </p>
-
-    <section class="lesson">
-      <div class="eyebrow">Your course</div>
-      <h3>Foundations</h3>
-      <p class="intro">
-        Start from absolute zero. Learn how Norwegian sentences
-        work before building your vocabulary.
-      </p>
-      <button onclick="alert('Your first lesson is coming soon!')">
-        Explore lessons
-      </button>
-    </section>
-
-    <footer>
-      NORSK · A personal Norwegian learning project
-    </footer>
+    <div id="page"></div>
+    <footer>NORSK · A personal Norwegian learning project</footer>
   </main>
+
+  <script>
+    // Each lesson: [title, short description]
+    const lessons = [
+      ["Sentences, pronouns and verbs", "jeg, du, han, hun, er, har"],
+      ["Negation and joining words", "ikke, og, men, kan, vil"],
+      ["Nouns and articles", "en, ei, et and noun endings"],
+      ["Everyday vocabulary", "Animals, objects, people, places"],
+      ["Questions", "Question words and word order"],
+      ["Adjectives", "Describing things"],
+      ["Present tense", "Common verbs"],
+      ["Combining sentences", "Expressing more complex ideas"]
+    ];
+
+    function show() {
+      const page = document.getElementById("page");
+      const number = Number(location.hash.replace("#lesson-", ""));
+      const lesson = lessons[number - 1];
+
+      if (lesson) {
+        page.innerHTML = `
+          <a class="back" href="#">← All lessons</a>
+          <h2>${lesson[0]}</h2>
+          <p>${lesson[1]}</p>
+          <p>This lesson hasn't been written yet.</p>`;
+      } else {
+        page.innerHTML = `
+          <h2>Learn Norwegian.</h2>
+          <p>Start from absolute zero. Every lesson is open.</p>
+          ${lessons.map((item, i) => `
+            <a class="lesson" href="#lesson-${i + 1}">
+              <small>Lesson ${i + 1}</small>
+              <strong>${item[0]}</strong>
+              <p>${item[1]}</p>
+            </a>`).join("")}`;
+      }
+      window.scrollTo(0, 0);
+    }
+
+    window.addEventListener("hashchange", show);
+    show();
+  </script>
 </body>
 </html>
