@@ -22,43 +22,48 @@ input{width:100%;background:#101114;color:#fff;border:1px solid #55565f}
 <header><a href="#">NORSK</a></header>
 <main id="page"></main>
 <script src="lesson0.js"></script>
+<script src="lesson1.js"></script>
 <script>
-const L = window.LESSON0, page = document.getElementById("page");
+const LS = [window.LESSON0, window.LESSON1], page = document.getElementById("page");
 const titles = ["First letters and words","Sentences, pronouns and verbs","Negation and joining words","Nouns and articles","Everyday vocabulary","Questions","Adjectives","Present tense","Combining sentences"];
 const names = {learn:"1. Learn together",practice:"2. Practice",challenge:"3. Challenge",test:"4. Test"};
-let queue, stage, score, total, missed;
+let L, n, queue, stage, score, total, missed;
 const clean = s => s.toLowerCase().replace(/[.,!?]/g," ").replace(/\s+/g," ").trim();
 const mix = a => a.map(v=>[Math.random(),v]).sort((x,y)=>x[0]-y[0]).map(p=>p[1]);
-const best = v => { try { if (v !== undefined) localStorage.setItem("best0", v); return Number(localStorage.getItem("best0")) || 0; } catch { return 0; } };
+const best = (k, v) => { try { if (v !== undefined) localStorage.setItem("best" + k, v); return Number(localStorage.getItem("best" + k)) || 0; } catch { return 0; } };
 
 function show() {
-  const [, n, s] = location.hash.match(/^#lesson-(\d)(?:-(\w+))?$/) || [];
+  const m = location.hash.match(/^#lesson-(\d)(?:-(\w+))?$/);
   window.scrollTo(0,0);
-  if (n === undefined) {
-    page.innerHTML = "<h2>Learn Norwegian.</h2>" + titles.map((t,i) => `<a class="card" href="#lesson-${i}">Lesson ${i}<br><b>${t}</b>${i===0 && best()>=90 ? " ★" : ""}</a>`).join("");
-  } else if (n !== "0") {
-    page.innerHTML = `<a href="#">← All lessons</a><h2>${titles[n]}</h2><p>Not written yet.</p>`;
-  } else if (!names[s]) {
-    page.innerHTML = `<a href="#">← All lessons</a><h2>${titles[0]}</h2><p class="muted">Best test score: ${best()}%. Get 90% for a ★.</p>` + Object.keys(names).map(k => `<a class="card" href="#lesson-0-${k}">${names[k]}</a>`).join("");
-  } else start(s);
+  if (!m) {
+    page.innerHTML = "<h2>Learn Norwegian.</h2>" + titles.map((t,i) => `<a class="card" href="#lesson-${i}">Lesson ${i}<br><b>${t}</b>${best(i)>=90 ? " ★" : ""}</a>`).join("");
+    return;
+  }
+  n = Number(m[1]); L = LS[n];
+  if (!L) page.innerHTML = `<a href="#">← All lessons</a><h2>${titles[n]}</h2><p>Not written yet.</p>`;
+  else if (!names[m[2]]) page.innerHTML = `<a href="#">← All lessons</a><h2>${titles[n]}</h2><p class="muted">Best test score: ${best(n)}%. Get 90% for a ★.</p>` + Object.keys(names).map(k => `<a class="card" href="#lesson-${n}-${k}">${names[k]}</a>`).join("");
+  else start(m[2]);
 }
 
 function start(s) {
   stage = s; score = 0; missed = [];
   if (s === "learn") queue = L.learn.flatMap(p => p.qs.map(q => ({...q, part:p})));
-  else if (s === "test") queue = mix([...L.learn.flatMap(p=>p.qs), ...L.practice, ...L.challenge]).slice(0,12);
-  else queue = mix([...L[s]]);
+  else if (s === "test") {
+    const own = [...L.learn.flatMap(p=>p.qs), ...L.practice, ...L.challenge];
+    const old = LS.slice(0, n).flatMap(l => [...l.practice, ...l.challenge]);
+    queue = mix([...mix(own).slice(0, 12), ...mix(old).slice(0, 4)]);
+  } else queue = mix([...L[s]]);
   total = queue.length;
   ask();
 }
 
 function ask() {
-  const back = `<a href="#lesson-0">← Lesson 0</a>`;
+  const back = `<a href="#lesson-${n}">← Lesson ${n}</a>`;
   if (!queue.length) {
     let out = back + "<h2>Done!</h2>";
     if (stage === "test") {
       const pct = Math.round(score/total*100);
-      best(Math.max(pct, best()));
+      best(n, Math.max(pct, best(n)));
       out += `<p>You scored ${pct}%.</p>` + missed.map(q => `<p>Review: ${q.q} → <b>${q.a[0]}</b></p>`).join("");
     }
     page.innerHTML = out + `<button id="again">Do it again</button>`;
