@@ -125,13 +125,13 @@ function start(s) {
 
 function ask() {
   if (stage === "boss" && hearts <= 0) {
-    render(back() + `<div class="arena"><div class="mbox">${pic("cat","disappointed",CATBIG)}</div><div class="mbox">${pic("troll","smug",120)}</div></div><h2>Tore wins this round.</h2><p class="muted">You beat ${score} of ${total} questions.</p>` + missed.map(q => `<p>Review: ${q.q} → <b>${q.a[0]}</b></p>`).join("") + `<button id="again">Rematch</button>`);
+    render(back() + `<div class="arena"><div class="mbox">${pic("cat","disappointed",CATBIG)}</div><div class="mbox">${pic("troll","smug",144)}</div></div><h2>Tore wins this round.</h2><p class="muted">You beat ${score} of ${total} questions.</p>` + missed.map(q => `<p>Review: ${q.q} → <b>${q.a[0]}</b></p>`).join("") + `<button id="again">Rematch</button>`);
     document.getElementById("again").onclick = () => start("boss");
     return;
   }
   if (!queue.length) {
     finish();
-    let out = back() + (stage === "boss" ? `<div class="arena"><div class="mbox">${pic("cat","proud",CATBIG)}</div><div class="mbox">${pic("troll","shock",120)}</div></div><h2>Tore is defeated! ⚔️</h2>` : `<div class="row">${pic("cat","happy",CAT)}<h2>Done!</h2></div>`);
+    let out = back() + (stage === "boss" ? `<div class="arena"><div class="mbox">${pic("cat","proud",CATBIG)}</div><div class="mbox">${pic("troll","shock",144)}</div></div><h2>Tore is defeated! ⚔️</h2>` : `<div class="row">${pic("cat","happy",CAT)}<h2>Done!</h2></div>`);
     if (stage === "boss") store("boss" + n, 1);
     if (stage === "test") {
       const pct = Math.round(score/total*100);
@@ -145,7 +145,7 @@ function ask() {
   const q = queue[0], boss = stage === "boss";
   const label = boss ? play.boss[0] : stage === "review" ? "🔁 Review my mistakes" : names[stage];
   render(`${back()}<h3>${label}</h3>
-    ${boss ? `<div class="arena"><div id="cat" class="mbox">${pic("cat","idle",CAT)}</div><div id="troll" class="mbox">${pic("troll","idle",120)}</div></div>
+    ${boss ? `<div class="arena"><div id="cat" class="mbox">${pic("cat","idle",CAT)}</div><div id="troll" class="mbox">${pic("troll","idle",144)}</div></div>
       <div class="row"><span>Tore</span><div class="bar"><div id="hp" style="width:${queue.length/total*100}%"></div></div><span id="hearts">${"❤️".repeat(hearts)}</span></div>`
       : `<div class="row"><div id="cat" class="mbox">${pic("cat","idle",CAT)}</div>${progBits()}</div>`}
     ${q.part ? `<div class="card"><b>${q.part.t}</b><br>${q.part.x}</div>` : ""}
