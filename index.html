@@ -11,18 +11,35 @@ header{padding:20px 7%;border-bottom:1px solid #292a30}
 a{color:inherit}
 header a{text-decoration:none;font-size:25px;font-weight:700;letter-spacing:4px}
 main{max-width:700px;margin:32px auto;padding:0 20px}
-.card{display:block;margin:14px 0;padding:20px;border:1px solid #34353d;border-radius:12px;background:#191a20;text-decoration:none}
+.card{display:block;margin:14px 0;padding:20px;border:1px solid #34353d;border-radius:12px;background:#191a20;text-decoration:none;transition:transform .15s,border-color .15s,background .15s}
+.card:hover{border-color:#8a8c97;background:#1f2027;transform:translateY(-2px)}
+.card:active{transform:scale(.98)}
 .play{border-color:#4d7a4b}
 button,input{font:inherit;font-size:16px;border-radius:8px;padding:10px 16px;margin:8px 8px 0 0}
-button{border:0;background:#eeeeef;color:#151519;cursor:pointer}
+button{border:0;background:#eeeeef;color:#151519;cursor:pointer;transition:transform .12s,filter .15s}
+button:hover{filter:brightness(.82)}
+button:active{transform:scale(.95)}
 .tile{background:#2a2b33;color:#eee;border:1px solid #55565f}
-input{width:100%;background:#101114;color:#fff;border:1px solid #55565f}
+.tile:hover{filter:brightness(1.4)}
+input{width:100%;background:#101114;color:#fff;border:1px solid #55565f;transition:border-color .15s}
+input:focus{outline:none;border-color:#9a9ca8}
 .muted{color:#a8a9b2}.good{color:#8fd19e}.bad{color:#f0a0a0}
 .row{display:flex;align-items:center;gap:12px}
 .bar{height:12px;background:#34353d;border-radius:6px;overflow:hidden;flex:1}
 .bar div{height:100%;background:#c0504d;transition:width .3s}
 .bar .fill{background:#5fae6b}
 .built{min-height:56px;padding:6px;border-bottom:2px solid #55565f;margin:10px 0}
+.px{image-rendering:pixelated}
+.mbox{position:relative;flex:none}
+.arena{display:flex;justify-content:space-between;align-items:flex-end;margin:10px 0}
+#page.in{animation:pg .25s ease-out}
+@keyframes pg{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.hit>*{animation:hit .45s}
+@keyframes hit{0%{filter:brightness(0) invert(1);transform:translateX(-10px)}25%{filter:brightness(0) invert(1);transform:translateX(10px)}50%{filter:none;transform:translateX(-6px)}75%{transform:translateX(4px)}100%{filter:none;transform:none}}
+.taunt>*{animation:bob .5s}
+@keyframes bob{0%,100%{transform:none}30%{transform:translateY(-8px)}60%{transform:translateY(0)}80%{transform:translateY(-4px)}}
+.sp{position:absolute;pointer-events:none;opacity:0;animation:sp .9s ease-out forwards}
+@keyframes sp{0%{opacity:1;transform:translate(0,0) scale(.6)}100%{opacity:0;transform:translate(var(--x),-46px) scale(1.2)}}
 </style>
 </head>
 <body>
@@ -33,6 +50,9 @@ input{width:100%;background:#101114;color:#fff;border:1px solid #55565f}
 <script src="lesson2.js"></script>
 <script>
 const LS = [window.LESSON0, window.LESSON1, window.LESSON2], page = document.getElementById("page");
+const PIXELATED = {cat: true, troll: false};  // set troll to true if your troll is pixel art too
+const TROLL_FACES = false;                    // true = Tore's face changes during the fight (smug / shocked)
+const CAT = 96, CATBIG = 144;                 // multiples of 48 keep pixel art sharp
 const titles = ["First letters and words","Sentences, pronouns and verbs","Negation and joining words","Nouns and articles","Everyday vocabulary","Questions","Adjectives","Present tense","Combining sentences"];
 const names = {learn:"1. Learn together",practice:"2. Practice",challenge:"3. Challenge",test:"4. Test"};
 const play = {boss:["⚔️ Boss fight","Tore the Troll wants to stop you learning. 3 hearts. Wrong answers cost one."],tiles:["🧩 Word tiles","Tap words to build the sentence. No typing."]};
@@ -45,17 +65,22 @@ const getM = () => { try { return JSON.parse(localStorage.getItem("mistakes") ||
 const setM = a => { try { localStorage.setItem("mistakes", JSON.stringify(a)); } catch {} };
 const addM = q => { const m = getM(); if (!m.includes(q.q)) setM([...m, q.q]); };
 const delM = q => setM(getM().filter(x => x !== q.q));
-const MOUTH = {idle:'<path d="M38 72H62" stroke="#401" stroke-width="4" stroke-linecap="round"/>', happy:'<path d="M34 68Q50 88 66 68Z" fill="#401"/>', sad:'<path d="M36 76Q50 62 64 76" fill="none" stroke="#401" stroke-width="4" stroke-linecap="round"/>', shock:'<ellipse cx="50" cy="74" rx="7" ry="9" fill="#401"/>'};
+const MOUTH = {idle:'<path d="M38 72H62" stroke="#401" stroke-width="4" stroke-linecap="round"/>', happy:'<path d="M34 68Q50 88 66 68Z" fill="#401"/>', shock:'<ellipse cx="50" cy="74" rx="7" ry="9" fill="#401"/>'};
 const troll = (m="idle", size=76) => `<svg viewBox="0 0 100 100" width="${size}" height="${size}"><polygon points="20,52 0,28 28,38" fill="#5b8c5a"/><polygon points="80,52 100,28 72,38" fill="#5b8c5a"/><circle cx="50" cy="54" r="34" fill="#6fa86b"/><circle cx="38" cy="45" r="8" fill="#fff"/><circle cx="62" cy="45" r="8" fill="#fff"/><circle cx="38" cy="47" r="3.5" fill="#111"/><circle cx="62" cy="47" r="3.5" fill="#111"/><ellipse cx="50" cy="58" rx="8" ry="6" fill="#86bd82"/>${MOUTH[m]}</svg>`;
-// Your drawings: cat-idle/happy/oops.png and troll-idle/smug/shock.png. If a file is missing, a simple placeholder shows instead.
-const pic = (k, m, s=80) => `<img src="${k}-${m}.png" data-k="${k}" data-m="${m}" style="height:${s}px;width:auto" alt="" onerror="swap(this,${s})">`;
+// Your drawings: cat-idle/happy/oops/proud/disappointed.png and troll-idle/smug/shock.png. A missing file shows a simple placeholder.
+const pic = (k, m, s) => `<img class="${PIXELATED[k] ? "px" : ""}" src="${k}-${m}.png" data-k="${k}" data-m="${m}" style="height:${s}px;width:auto" alt="" onerror="swap(this,${s})">`;
 function swap(el, s) { const d = document.createElement("span"); d.innerHTML = el.dataset.k === "troll" ? troll({smug:"happy",shock:"shock"}[el.dataset.m] || "idle", s) : `<span style="font-size:${s*.7}px">🐱</span>`; el.replaceWith(d); }
-const allQs = () => LS.flatMap(l => [...l.learn.flatMap(p=>p.qs), ...l.practice, ...l.challenge]);
+const lessons = () => LS.filter(Boolean);
+const allQs = () => lessons().flatMap(l => [...l.learn.flatMap(p=>p.qs), ...l.practice, ...l.challenge]);
 const tileOk = q => !/^(Type|Translate to English|Fix|Which)/.test(q.q) && q.a[0].split(" ").length >= 2;
 const done = k => store("done" + n + "-" + k) ? " ✓" : "";
-const prog = () => `<div class="row"><div class="bar"><div class="fill" style="width:${(total-queue.length)/total*100}%"></div></div><span>${total-queue.length} / ${total}</span></div>`;
+const progBits = () => `<div class="bar"><div class="fill" style="width:${(total-queue.length)/total*100}%"></div></div><span>${total-queue.length} / ${total}</span>`;
 const back = () => stage === "review" ? `<a href="#">← Home</a>` : `<a href="#lesson-${n}">← Lesson ${n}</a>`;
 const finish = () => { if (stage !== "review") store("done" + n + "-" + stage, 1); };
+const render = (html, anim = true) => { page.innerHTML = html; if (anim) { page.classList.remove("in"); void page.offsetWidth; page.classList.add("in"); } };
+const sparkles = () => ["-28","-8","12","30"].map((x,i) => `<span class="sp" style="--x:${x}px;left:${20+i*18}px;top:10px;animation-delay:${i*.08}s">✨</span>`).join("");
+const setCat = (mood, spark) => { const b = document.getElementById("cat"); if (b) b.innerHTML = pic("cat", mood, CAT) + (spark ? sparkles() : ""); };
+const retrigger = (id, cls) => { const b = document.getElementById(id); if (!b) return; b.classList.remove("hit","taunt"); void b.offsetWidth; b.classList.add(cls); };
 
 function show() {
   window.scrollTo(0,0);
@@ -63,10 +88,10 @@ function show() {
   const m = location.hash.match(/^#lesson-(\d)(?:-(\w+))?$/);
   if (!m) {
     const mc = getM().length;
-    page.innerHTML = `<div class="row">${pic("cat","idle",88)}<h2>Learn Norwegian.</h2></div>` +
+    render(`<h2>Learn Norwegian.</h2>` +
       (mc ? `<a class="card play" href="#review">🔁 <b>Review my mistakes</b> (${mc})</a>` : `<p class="muted">No saved mistakes. Nice.</p>`) +
       titles.map((t,i) => `<a class="card" href="#lesson-${i}">Lesson ${i}<br><b>${t}</b>${best(i)>=90 ? " ★" : ""}${store("boss"+i) ? " ⚔️" : ""}</a>`).join("") +
-      `<button class="tile" id="reset">Reset progress</button>`;
+      `<button class="tile" id="reset">Reset progress</button>`);
     document.getElementById("reset").onclick = () => {
       if (!confirm("Erase all scores, checkmarks and saved mistakes?")) return;
       try { Object.keys(localStorage).filter(k => /^(best|boss|done|mistakes)/.test(k)).forEach(k => localStorage.removeItem(k)); } catch {}
@@ -75,11 +100,11 @@ function show() {
     return;
   }
   n = Number(m[1]); L = LS[n];
-  if (!L) page.innerHTML = `<a href="#">← All lessons</a><h2>${titles[n]}</h2><p>Not written yet.</p>`;
+  if (!L) render(`<a href="#">← All lessons</a><h2>${titles[n]}</h2><p>Not written yet.</p>`);
   else if (names[m[2]] || play[m[2]]) start(m[2]);
-  else page.innerHTML = `<a href="#">← All lessons</a><h2>${titles[n]}</h2><p class="muted">Best test score: ${best(n)}%. Get 90% for a ★.</p><h3>Class mode</h3>` +
+  else render(`<a href="#">← All lessons</a><h2>${titles[n]}</h2><p class="muted">Best test score: ${best(n)}%. Get 90% for a ★.</p><h3>Class mode</h3>` +
     Object.keys(names).map(k => `<a class="card" href="#lesson-${n}-${k}">${names[k]}${done(k)}</a>`).join("") + `<h3>Play mode</h3>` +
-    Object.keys(play).map(k => `<a class="card play" href="#lesson-${n}-${k}"><b>${play[k][0]}</b>${done(k)}<br><span class="muted">${play[k][1]}</span></a>`).join("");
+    Object.keys(play).map(k => `<a class="card play" href="#lesson-${n}-${k}"><b>${play[k][0]}</b>${done(k)}<br><span class="muted">${play[k][1]}</span></a>`).join(""));
 }
 
 function start(s) {
@@ -89,7 +114,7 @@ function start(s) {
     const own = [...L.learn.flatMap(p=>p.qs), ...L.practice, ...L.challenge];
     if (s === "learn") queue = L.learn.flatMap(p => p.qs.map(q => ({...q, part:p})));
     else if (s === "test" || s === "boss") {
-      const old = LS.slice(0, n).flatMap(l => [...l.practice, ...l.challenge]);
+      const old = LS.slice(0, n).filter(Boolean).flatMap(l => [...l.practice, ...l.challenge]);
       queue = mix([...mix(own).slice(0, 12), ...mix(old).slice(0, 4)]);
     } else if (s === "tiles") queue = mix(own.filter(tileOk)).slice(0, 10);
     else queue = mix([...L[s]]);
@@ -100,34 +125,36 @@ function start(s) {
 
 function ask() {
   if (stage === "boss" && hearts <= 0) {
-    page.innerHTML = back() + `<div class="row">${pic("troll","smug",110)}${pic("cat","oops",80)}</div><h2>Tore wins this round.</h2><p class="muted">You beat ${score} of ${total} questions.</p>` + missed.map(q => `<p>Review: ${q.q} → <b>${q.a[0]}</b></p>`).join("") + `<button id="again">Rematch</button>`;
+    render(back() + `<div class="arena"><div class="mbox">${pic("cat","disappointed",CATBIG)}</div><div class="mbox">${pic("troll","smug",120)}</div></div><h2>Tore wins this round.</h2><p class="muted">You beat ${score} of ${total} questions.</p>` + missed.map(q => `<p>Review: ${q.q} → <b>${q.a[0]}</b></p>`).join("") + `<button id="again">Rematch</button>`);
     document.getElementById("again").onclick = () => start("boss");
     return;
   }
   if (!queue.length) {
     finish();
-    let out = back() + (stage === "boss" ? `<div class="row">${pic("troll","shock",110)}${pic("cat","happy",80)}</div><h2>Tore is defeated! ⚔️</h2>` : `<div class="row">${pic("cat","happy",88)}<h2>Done!</h2></div>`);
+    let out = back() + (stage === "boss" ? `<div class="arena"><div class="mbox">${pic("cat","proud",CATBIG)}</div><div class="mbox">${pic("troll","shock",120)}</div></div><h2>Tore is defeated! ⚔️</h2>` : `<div class="row">${pic("cat","happy",CAT)}<h2>Done!</h2></div>`);
     if (stage === "boss") store("boss" + n, 1);
     if (stage === "test") {
       const pct = Math.round(score/total*100);
       best(n, Math.max(pct, best(n)));
       out += `<p>You scored ${pct}%.</p>` + missed.map(q => `<p>Review: ${q.q} → <b>${q.a[0]}</b></p>`).join("");
     }
-    page.innerHTML = out + `<button id="again">Do it again</button>`;
+    render(out + `<button id="again">Do it again</button>`);
     document.getElementById("again").onclick = () => start(stage);
     return;
   }
   const q = queue[0], boss = stage === "boss";
   const label = boss ? play.boss[0] : stage === "review" ? "🔁 Review my mistakes" : names[stage];
-  page.innerHTML = `${back()}<h3>${label}</h3>
-    ${boss ? `<div class="row">${pic("troll","idle",64)}<div class="bar"><div style="width:${queue.length/total*100}%"></div></div><span>${"❤️".repeat(hearts)}</span></div>` : prog()}
+  render(`${back()}<h3>${label}</h3>
+    ${boss ? `<div class="arena"><div id="cat" class="mbox">${pic("cat","idle",CAT)}</div><div id="troll" class="mbox">${pic("troll","idle",120)}</div></div>
+      <div class="row"><span>Tore</span><div class="bar"><div id="hp" style="width:${queue.length/total*100}%"></div></div><span id="hearts">${"❤️".repeat(hearts)}</span></div>`
+      : `<div class="row"><div id="cat" class="mbox">${pic("cat","idle",CAT)}</div>${progBits()}</div>`}
     ${q.part ? `<div class="card"><b>${q.part.t}</b><br>${q.part.x}</div>` : ""}
     <p><b>${q.q}</b></p>
     ${stage==="learn" ? `<p class="muted">Hint: ${q.h}</p>` : ""}
     <input id="in" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
     <div>${["æ","ø","å"].map(c=>`<button class="key">${c}</button>`).join("")}</div>
     <button id="go">Check</button>${stage==="practice" ? `<button id="hint">Hint</button>` : ""}
-    <div id="out"></div>`;
+    <div id="out"></div>`);
   const input = document.getElementById("in"), go = document.getElementById("go"), out = document.getElementById("out");
   let answered = false;
   page.querySelectorAll(".key").forEach(b => b.onclick = () => { input.setRangeText(b.textContent, input.selectionStart, input.selectionEnd, "end"); input.focus(); });
@@ -146,8 +173,14 @@ function ask() {
       else if (boss) { hearts--; missed.push(q); queue.push(q); }
       else queue.push(q);
     }
-    const pics = (boss ? pic("troll", ok ? "shock" : "smug", 64) : "") + pic("cat", ok ? "happy" : "oops", 64);
-    out.innerHTML = `<div class="row">${pics}${ok ? `<span class="good">${boss ? "Direct hit!" : "Correct!"}</span>` : `<span class="bad">Not quite. Answer: <b>${q.a[0]}</b>. Check spelling and word order.</span>`}</div>`;
+    setCat(ok ? "happy" : "oops", ok);
+    if (boss) {
+      document.getElementById("hp").style.width = queue.length/total*100 + "%";
+      document.getElementById("hearts").textContent = "❤️".repeat(Math.max(hearts, 0));
+      retrigger("troll", ok ? "hit" : "taunt");
+      if (TROLL_FACES) document.getElementById("troll").innerHTML = pic("troll", ok ? "shock" : "smug", 120);
+    }
+    out.innerHTML = ok ? `<span class="good">${boss ? "Direct hit!" : "Correct!"}</span>` : `<span class="bad">Not quite. Answer: <b>${q.a[0]}</b>. Check spelling and word order.</span>`;
     go.textContent = "Next";
   };
   go.onclick = check;
@@ -158,21 +191,22 @@ function ask() {
 function askTiles() {
   if (!queue.length) {
     finish();
-    page.innerHTML = back() + `<div class="row">${pic("cat","happy",88)}<h2>Done!</h2></div><p>${score} of ${total} sentences built right.</p><button id="again">Play again</button>`;
+    render(back() + `<div class="row">${pic("cat","happy",CAT)}<h2>Done!</h2></div><p>${score} of ${total} sentences built right.</p><button id="again">Play again</button>`);
     document.getElementById("again").onclick = () => start("tiles");
     return;
   }
   const q = queue[0], words = q.a[0].split(" ");
   const extra = mix([...new Set(allQs().filter(tileOk).flatMap(x => x.a[0].split(" ")))].filter(w => !words.includes(w))).slice(0, 3);
   tiles = mix([...words, ...extra].map((w, i) => ({w, i}))); built = [];
-  let answered = false, ok;
+  let answered = false, ok, first = true;
   const draw = () => {
-    page.innerHTML = `${back()}<h3>${play.tiles[0]}</h3>${prog()}<p><b>${q.q}</b></p>
+    render(`${back()}<h3>${play.tiles[0]}</h3><div class="row"><div id="cat" class="mbox">${pic("cat", answered ? (ok ? "happy" : "oops") : "idle", CAT)}${answered && ok ? sparkles() : ""}</div>${progBits()}</div><p><b>${q.q}</b></p>
       <div class="built">${built.map(t => `<button class="tile" data-b="${t.i}">${t.w}</button>`).join("")}</div>
       <div>${tiles.filter(t => !built.includes(t)).map(t => `<button class="tile" data-t="${t.i}">${t.w}</button>`).join("")}</div>
-      <button id="go">${answered ? "Next" : "Check"}</button><div id="out"></div>`;
+      <button id="go">${answered ? "Next" : "Check"}</button><div id="out"></div>`, first);
+    first = false;
     if (answered) {
-      document.getElementById("out").innerHTML = `<div class="row">${pic("cat", ok ? "happy" : "oops", 64)}${ok ? `<span class="good">Correct!</span>` : `<span class="bad">Not quite. Answer: <b>${q.a[0]}</b></span>`}</div>`;
+      document.getElementById("out").innerHTML = ok ? `<span class="good">Correct!</span>` : `<span class="bad">Not quite. Answer: <b>${q.a[0]}</b></span>`;
       document.getElementById("go").onclick = askTiles;
       return;
     }
