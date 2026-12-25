@@ -6,6 +6,7 @@ A Norwegian (Bokmål) course that works like a class. Short notes that explain t
 
 - **Lessons 0 to 8**, all open. Each has four stages: Learn together (notes in parts, each followed by questions), Practice, Challenge (with unmarked writing tasks) and a Test (90% or more earns a ★).
 - **Play mode** per lesson: a boss fight against Tore the Troll (3 hearts) and word tiles.
+- **Frøya’s Trial**: a hidden extra stage that opens on a lesson’s page once its test has a ★. 40 typed questions (about 70% from that lesson, 30% from earlier ones, harder ones more likely), no hints, no multiple choice, one try each. The highest score is kept. 90% or more gives the lesson button a shimmering gold outline, and a perfect run gives it a midnight outline with sparkles. Misses go to Review. The numbers are `TRIAL_LEN` and `TRIAL_OWN` at the top of `app.js`.
 - **Review**: your saved mistakes, a mixed review of all lessons, a vocabulary quiz and a match game.
 - **Vocabulary**: every word, grouped by lesson, searchable, with noun forms.
 - **Grammar**: quick tables plus every lesson note in one place.
@@ -24,12 +25,12 @@ Plain files, no build step. Open `index.html` (or serve the folder) and it runs.
 | `reference.js` | the quick grammar tables |
 | `lesson0.js` to `lesson8.js` | the lessons |
 | `extras.js` | extra multiple-choice and writing items for lessons 0 to 3 |
-| `app.js` | home, lesson pages, question sessions, boss fight, tiles |
+| `app.js` | home, lesson pages, question sessions, boss fight, tiles, Frøya’s Trial |
 | `pages.js` | review, vocabulary, match game, grammar |
 | `style.css`, `fonts/` | the look (page background is `#101114`) |
 | `sw.js`, `manifest.webmanifest`, icons | offline use and install |
 
-Progress is stored in `localStorage` under `best{n}`, `boss{n}`, `done{n}-{stage}`, `part{n}-{p}` and `mistakes`.
+Progress is stored in `localStorage` under `best{n}`, `boss{n}`, `done{n}-{stage}`, `part{n}-{p}`, `trial{n}` (best Trial score) and `mistakes`.
 
 ## Adding or changing a lesson
 
@@ -47,4 +48,4 @@ npm i jsdom && node tools/sim.js   # plays every stage of every lesson in a fake
 
 ## Going back
 
-Before this rebuild the site was a single `index.html` with lessons 0 to 3. That version is commit `da91078`.
+Before this rebuild the site was a single `index.html` with lessons 0 to 3. That version is commit `da91078`. The version just before Frøya’s Trial is commit `1a3600e`.

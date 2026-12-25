@@ -97,6 +97,19 @@ lessons.forEach((L, n) => {
   const cnt = a => a.filter(q => !q.write).length;
   console.log(`L${n}: learn ${L.learn.length} parts / ${L.learn.reduce((s, p) => s + p.qs.length, 0)} q, practice ${cnt(L.practice)}, challenge ${cnt(L.challenge)}, writing ${[...L.practice, ...L.challenge].filter(q => q.write).length}`);
 });
+// ---- Frøya's Trial: 40 typed questions, 28 from the lesson (all 40 for lesson 0) and 12 from earlier lessons
+{
+  const typed = L => [...L.challenge, ...L.practice, ...L.learn.flatMap(p => p.qs)].filter(q => !q.write && !q.o);
+  const uniq = a => new Set(a.map(q => q.q)).size;
+  lessons.forEach((L, n) => {
+    if (!L) return;
+    const own = uniq(typed(L)), hard = uniq(L.challenge.filter(q => !q.write && !q.o));
+    const earlier = uniq(lessons.slice(0, n).filter(Boolean).flatMap(typed));
+    if (own < (n === 0 ? 40 : 28)) bad(n, `trial needs ${n === 0 ? 40 : 28} typed questions from the lesson, has ${own}`);
+    if (n > 0 && earlier < 12) bad(n, `trial needs 12 typed questions from earlier lessons, has ${earlier}`);
+    if (hard < 10) notes.push(`L${n}: only ${hard} typed Challenge questions for the trial to lean on`);
+  });
+}
 console.log(`${total} questions, ${window.VOCAB.length} vocabulary entries`);
 notes.forEach(m => console.log("note: " + m));
 if (problems.length) { console.log("\nPROBLEMS (" + problems.length + "):"); problems.forEach(p => console.log(" - " + p)); process.exitCode = 1; }

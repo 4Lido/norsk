@@ -26,7 +26,7 @@
     ["challenge", "Challenge", "Longer sentences and writing tasks. No hints."],
     ["test", "Test", "No hints. Score 90% or more for a ★."]
   ];
-  const STAGE_NAME = { learn: "Learn together", practice: "Practice", challenge: "Challenge", test: "Test", boss: "Boss fight", tiles: "Word tiles", review: "Review my mistakes", mixed: "Mixed review", vocab: "Vocabulary quiz" };
+  const STAGE_NAME = { learn: "Learn together", practice: "Practice", challenge: "Challenge", test: "Test", boss: "Boss fight", tiles: "Word tiles", trial: "Frøya’s Trial", review: "Review my mistakes", mixed: "Mixed review", vocab: "Vocabulary quiz" };
   const allOf = L => [...L.learn.flatMap(p => p.qs), ...L.practice, ...L.challenge];
   const markable = q => !q.write;
   // Where each question is first taught, for the "re-read" link.
@@ -51,6 +51,61 @@
   const delM = q => store.set("mistakes", JSON.stringify(getM().filter(x => x !== q.q)));
   const mix = a => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
   const pick = a => a[Math.floor(Math.random() * a.length)];
+
+  // ---------- Frøya's Trial: a long, strict quiz that opens when you earn the ★ on a lesson's test ----------
+  const TRIAL_LEN = 40, TRIAL_OWN = 0.7;            // 40 questions, about 70% from the lesson itself
+  const trialBest = n => store.num("trial" + n);    // highest score so far, 0 if never played
+  const trialOpen = n => best(n) >= 90;
+  const trialTier = s => s >= 100 ? "night" : s >= 90 ? "gold" : "ice";
+  // The most slips that still round to 90% or more.
+  const goldSlips = total => { let k = 0; while (Math.round((total - k - 1) / total * 100) >= 90) k++; return k; };
+  // Typed questions only (no multiple choice, no writing tasks). Challenge items and long sentences are drawn more often.
+  function trialPool(n, seen) {
+    const L = LES[n], out = [];
+    const add = (list, hard) => list.forEach(q => {
+      if (q.write || q.o || seen.has(q.q)) return;
+      seen.add(q.q);
+      out.push({ q, w: hard ? 4 : q.a[0].split(" ").length >= 4 ? 2 : 0.4 });
+    });
+    add(L.challenge, true); add(L.practice, false); L.learn.forEach(p => add(p.qs, false));
+    return out;
+  }
+  // Weighted pick without replacement: hard questions are likelier, and every attempt is different.
+  const drawFrom = (pool, k) => pool.map(x => ({ x, key: Math.pow(Math.random(), 1 / x.w) })).sort((a, b) => b.key - a.key).slice(0, k).map(o => o.x);
+  function trialQueue(n) {
+    const seen = new Set(), own = trialPool(n, seen);
+    const ownWant = n === 0 ? TRIAL_LEN : Math.round(TRIAL_LEN * TRIAL_OWN), oldWant = TRIAL_LEN - ownWant;
+    const picks = drawFrom(own, ownWant), older = [];
+    for (let i = 0; i < n; i++) if (LES[i]) older.push({ pool: trialPool(i, seen), w: i + 1 });
+    if (older.length) {
+      // Newer lessons get a bigger share. Largest-remainder rounding keeps the total exact.
+      const sum = older.reduce((s, o) => s + o.w, 0);
+      older.forEach(o => { const exact = oldWant * o.w / sum; o.k = Math.floor(exact); o.frac = exact - o.k; });
+      const left = oldWant - older.reduce((s, o) => s + o.k, 0);
+      [...older].sort((a, b) => b.frac - a.frac).slice(0, left).forEach(o => o.k++);
+      older.forEach(o => picks.push(...drawFrom(o.pool, o.k)));
+    }
+    const short = TRIAL_LEN - picks.length;
+    if (short > 0) picks.push(...drawFrom([...own, ...older.flatMap(o => o.pool)].filter(x => !picks.includes(x)), short));
+    return mix(picks.map(x => x.q));
+  }
+  // Four-point glints that twinkle on the midnight and gold looks: [left %, top %, size px, delay s, duration s].
+  const TW = [[3, 5, 12, 0, 3.1], [24, -4, 9, 1.1, 2.6], [46, 102, 11, .6, 3.4], [70, -3, 13, 1.7, 2.9], [91, 24, 9, .3, 2.7], [98, 74, 12, 1.4, 3.2], [-1, 66, 10, 2, 2.8], [62, 103, 8, .9, 2.5], [35, 101, 10, 1.9, 3]];
+  const twinkles = n => TW.slice(0, n).map(([l, t, s, d, u]) => `<i class="tw" style="left:${l}%;top:${t}%;--s:${s}px;animation-delay:${d}s;animation-duration:${u}s"></i>`).join("");
+  // The button on the lesson page. It only exists once the lesson's test has a ★.
+  function trialCard(n) {
+    if (!trialOpen(n)) return "";
+    const tb = trialBest(n), tier = trialTier(tb);
+    const line = !tb ? `You earned the ★, so here is the hard version. ${TRIAL_LEN} typed questions, no hints, one try each.`
+      : tier === "night" ? "Perfect. Not one slip."
+      : tier === "gold" ? "Gold. Perfect is one level above this."
+      : "Gold starts at 90%. Try again.";
+    return `<a class="tcard ${tb ? tier : "new"}" href="#lesson-${n}-trial">${tier === "night" ? twinkles(7) : ""}<span class="ico">${pic("cat", "idle", 48)}</span><span class="tbody"><b>Frøya’s Trial</b><span>${line}</span></span><span class="hs">${tb ? `<small>Highest score</small><strong>${tb}%</strong>` : `<small>Not tried yet</small>`}</span></a>`;
+  }
+  function medalHtml(o) {
+    const twk = o.tier === "night" ? twinkles(9) : o.tier === "gold" ? twinkles(4) : "";
+    return `<div class="medal ${o.tier}">${twk}<div class="mcat">${pic("cat", o.mood, o.tier === "ice" ? 96 : 144)}</div><div class="mtxt"><div class="mscore">${o.pct}%</div><h1>${o.head}</h1><p>${o.line}</p>${o.reward ? `<p class="reward">${o.reward}</p>` : ""}<div class="hsline">Highest score <b>${o.hs}%</b>${o.isBest && o.prev ? `<span class="newbest">New best</span>` : ""}</div></div></div>`;
+  }
 
   // ---------- mascots ----------
   const PIXELATED = { cat: true, troll: true };
@@ -124,7 +179,8 @@
       : `<a class="cont" href="#review"><div><small>All done</small><strong>You finished every lesson. Keep it fresh with a review.</strong></div><span class="btn small">Review</span></a>`;
     const rows = LES.map((L, n) => {
       const pips = STAGES.map(([s]) => `<i class="${done(n, s) ? "on" : ""}"></i>`).join("");
-      const marks = `${best(n) >= 90 ? "★" : ""}${store.num("boss" + n) ? " ⚔️" : ""}`;
+      const tb = trialBest(n);
+      const marks = `${best(n) >= 90 ? "★" : ""}${tb >= 90 ? ` <span class="tm ${tb >= 100 ? "night" : "gold"}" title="Frøya’s Trial">✦</span>` : ""}${store.num("boss" + n) ? " ⚔️" : ""}`;
       return `<li><a href="#lesson-${n}"><span class="num">${n}</span><span><span class="t">${esc(TITLES[n])}</span><span class="d">${esc(BLURBS[n])}</span></span><span class="meta"><span>${marks}</span><span class="pips" aria-label="Stages finished">${pips}</span></span></a></li>`;
     }).join("");
     const ios = /iphone|ipad/i.test(navigator.userAgent) && !navigator.standalone && !store.num("tipseen");
@@ -134,7 +190,7 @@
       <div class="foot">Your progress is saved on this device only.<br><button class="btn ghost small" id="reset">Reset progress</button></div>`);
     $("#reset").onclick = () => {
       if (!confirm("Erase all scores, checkmarks and saved mistakes on this device?")) return;
-      store.keys().filter(k => /^(best|boss|done|part|mistakes|tipseen)/.test(k)).forEach(store.del);
+      store.keys().filter(k => /^(best|boss|done|part|mistakes|tipseen|trial)/.test(k)).forEach(store.del);
       home();
     };
     const tx = $("#tipx"); if (tx) tx.onclick = () => { store.set("tipseen", 1); home(); };
@@ -158,7 +214,7 @@
       <div class="playgrid">
         <a class="pcard" href="#lesson-${n}-boss"><span class="ico">${pic("troll", "idle", 48)}</span><span><b>Boss fight${store.num("boss" + n) ? " ⚔️" : ""}</b><span>Tore the Troll wants to stop you learning. Frøya is on your side. You have 3 hearts.</span></span></a>
         <a class="pcard" href="#lesson-${n}-tiles"><span class="ico"><span class="mini-tiles"><i>jeg</i><i>er</i></span></span><span><b>Word tiles${done(n, "tiles") ? " ✓" : ""}</b><span>Tap words to build the sentence. No typing.</span></span></a>
-      </div>`);
+      </div>${trialCard(n)}`);
   }
   routes.push([/^lesson-(\d)$/, m => lessonPage(Number(m[1])), "lessons"]);
 
@@ -180,10 +236,15 @@
   const tw = w => { w = w.replace(/[.,!?]/g, ""); return NAMES.find(x => x.toLowerCase() === w.toLowerCase()) || w.toLowerCase(); };
   const tileOk = q => !q.write && !q.o && !/^(Type|Translate to English|Fix|Which|Fill|Present tense)/.test(q.q) && q.a[0].split(" ").length >= 2 && q.a[0].split(" ").length <= 12;
 
-  function stageRoute(n, kind, part) {
+  function stageRoute(n, kind, part, quick) {
     const L = LES[n];
     if (!L) return lessonPage(n);
     const back = { href: "#lesson-" + n, text: "Lesson " + n };
+    if (kind === "trial") {
+      // Locked until the lesson's test has a ★: send anyone who types the address back to the lesson page.
+      if (!trialOpen(n)) { history.replaceState(null, "", "#lesson-" + n); return lessonPage(n); }
+      return startSession({ kind, n, back, queue: trialQueue(n), intro: !quick });
+    }
     if (kind === "learn") {
       let start = part != null ? Number(part) : L.learn.findIndex((_, i) => !partDone(n, i));
       if (start < 0 || start >= L.learn.length) start = 0;
@@ -192,7 +253,7 @@
     }
     startSession({ kind, n, back, queue: buildQueue(kind, n) });
   }
-  routes.push([/^lesson-(\d)-(learn|practice|challenge|test|boss|tiles)(?:-(\d+))?$/, m => stageRoute(Number(m[1]), m[2], m[3]), "lessons"]);
+  routes.push([/^lesson-(\d)-(learn|practice|challenge|test|boss|tiles|trial)(?:-(\d+))?$/, m => stageRoute(Number(m[1]), m[2], m[3]), "lessons"]);
 
   // cfg: { kind, n?, back, queue, label?, noMistakes? }
   function startSession(cfg) {
@@ -201,7 +262,9 @@
     if (S.kind !== "learn") { S.total = S.queue.length; S.marked = S.queue.filter(markable).length; } else S.marked = S.total;
     if (!S.total) { render(`<a class="back" href="${S.back.href}">‹ ${esc(S.back.text)}</a><h1>Nothing here yet</h1><p class="muted">There are no questions for this yet.</p>`); return; }
     S.onKey = onKey; document.addEventListener("keydown", onKey);
-    drawFrame(); next();
+    drawFrame();
+    if (S.intro) return trialIntro();
+    next();
   }
   function onKey(e) {
     if (!S) return;
@@ -219,12 +282,36 @@
       ? `<div class="arena"><div id="cat" class="mbox" data-size="${CAT}">${pic("cat", "idle", CAT)}</div><div id="troll" class="mbox" data-size="${TROLL}">${pic("troll", "idle", TROLL)}</div></div>
          <div class="prog"><span>Frøya vs Tore</span><div class="bar hp"><div id="fill" style="width:100%"></div></div><span class="hearts" id="hearts">${"❤️".repeat(S.hearts)}</span></div>`
       : `<div class="prog"><div id="cat" class="mbox" data-size="${CAT}">${pic("cat", "idle", CAT)}</div><div class="bar"><div id="fill" style="width:0"></div></div><span class="cnt" id="cnt">0 / ${S.total}</span></div>`;
-    render(`<div class="sess-top"><a class="back" href="${S.back.href}">‹ ${esc(S.back.text)}</a><span class="lab">${esc(label)}</span></div>${prog}<div id="qa"></div>`);
+    render(`<div class="sess-top"><a class="back" href="${S.back.href}">‹ ${esc(S.back.text)}</a><span class="lab">${esc(label)}</span></div>${prog}${S.kind === "trial" ? '<div class="perf" id="perf"></div>' : ""}<div id="qa"></div>`);
+    if (S.kind === "trial") updatePerf();
   }
   function updateProgress() {
     const fill = $("#fill"), cnt = $("#cnt");
     if (S.kind === "boss") { fill.style.width = Math.max(0, (1 - S.cleared / S.total)) * 100 + "%"; $("#hearts").textContent = "❤️".repeat(Math.max(S.hearts, 0)) + "🖤".repeat(Math.max(3 - S.hearts, 0)); }
-    else { fill.style.width = S.cleared / S.total * 100 + "%"; cnt.textContent = `${S.cleared} / ${S.total}`; }
+    else { fill.style.width = S.cleared / S.total * 100 + "%"; cnt.textContent = `${S.cleared} / ${S.total}`; if (S.kind === "trial") updatePerf(); }
+  }
+  // Trial only: a live reminder of whether the run is still perfect, and whether gold is still in reach.
+  function updatePerf() {
+    const el = $("#perf"); if (!el) return;
+    const slips = S.wrong.size, ok = slips <= goldSlips(S.total);
+    el.className = "perf " + (slips === 0 ? "clean" : ok ? "gold" : "out");
+    el.textContent = slips === 0 ? "Perfect so far" : ok ? `${slips} ${slips === 1 ? "slip" : "slips"}. Gold is still in reach.` : `${slips} slips. Gold is out of reach, but keep going.`;
+  }
+  // Trial only: Frøya introduces herself and the rules before the first question.
+  function trialIntro() {
+    const prog = $(".prog"), pf = $("#perf");
+    prog.classList.add("off"); if (pf) pf.classList.add("off");
+    qa().innerHTML = `<div class="intro trial-intro">
+      <div class="talk"><div class="who">${pic("cat", "idle", 96)}</div><div class="say"><b>Frøya</b><p>I’m Frøya. You earned the ★, so let’s see what you really know, shall we?</p></div></div>
+      <ul class="rules">
+        <li><b>${S.total} questions.</b> ${S.n > 0 ? "Most are from this lesson, and some come from earlier ones." : "All of them are from this lesson."}</li>
+        <li><b>You type every answer.</b> No hints, no multiple choice.</li>
+        <li><b>One try each.</b> A wrong answer is explained, then we move on.</li>
+        <li><b>90% or more is gold.</b> Every answer right is midnight.</li>
+      </ul>
+      <div class="actions"><button class="btn" id="go">Begin</button></div></div>`;
+    $("#go").onclick = () => { prog.classList.remove("off"); if (pf) pf.classList.remove("off"); next(); };
+    window.scrollTo(0, 0);
   }
   const curQueue = () => S.kind === "learn" ? S.pq : S.queue;
 
@@ -294,7 +381,7 @@
     } else {
       if (!S.noMistakes) addM(q);
       S.wrong.add(q);
-      if (S.kind === "test") S.cleared++;
+      if (S.kind === "test" || S.kind === "trial") S.cleared++;
       else if (S.kind === "boss") { S.hearts--; L.push(q); }
       else L.push(q);
     }
@@ -307,7 +394,7 @@
     const boss = S.kind === "boss";
     let html;
     if (ok) {
-      const showWhy = q.w && !["test", "boss"].includes(S.kind);
+      const showWhy = q.w && !["test", "boss", "trial"].includes(S.kind);
       html = `<div class="fb ok"><h3>${boss ? "Direct hit!" : pick(PRAISE)}</h3>${showWhy ? `<p class="why">${esc(q.w)}</p>` : ""}</div>`;
     } else {
       const ex = q.o ? { lines: [], ops: [], b: [] } : E.explain(q, val, q.q);
@@ -398,17 +485,17 @@
   }
 
   // ---------- finishing ----------
-  function endActions(n, kind) {
+  function endActions(n, kind, backText) {
     const stages = ["learn", "practice", "challenge", "test"], i = stages.indexOf(kind);
     const nextS = i >= 0 && i < 3 ? stages[i + 1] : null;
-    return `<div class="actions">${nextS ? `<a class="btn" href="#lesson-${n}-${nextS}">Continue to ${STAGE_NAME[nextS]}</a>` : `<a class="btn" href="#lesson-${n}">Back to lesson ${n}</a>`}<button class="btn ghost" id="again">Do it again</button>${nextS ? `<a class="btn ghost" href="#lesson-${n}">Lesson ${n}</a>` : ""}</div>`;
+    return `<div class="actions">${nextS ? `<a class="btn" href="#lesson-${n}-${nextS}">Continue to ${STAGE_NAME[nextS]}</a>` : `<a class="btn" href="#lesson-${n}">${backText || "Back to lesson " + n}</a>`}<button class="btn ghost" id="again">Do it again</button>${nextS ? `<a class="btn ghost" href="#lesson-${n}">Lesson ${n}</a>` : ""}</div>`;
   }
   const missedList = list => list.length ? `<h2 class="sec">To review</h2><ul class="missed">${list.map(q => `<li><small>${esc(q.q)}</small><b>${esc(q.a[0] || (q.o && q.o[0]) || "")}</b></li>`).join("")}</ul>` : "";
   function finish() {
     const k = S.kind;
     S.cur = null;
     setMood("cat", "happy", false, S.kind === "boss" ? CATBIG : undefined);
-    if (S.n != null && !["review", "mixed", "vocab"].includes(k)) {
+    if (S.n != null && !["review", "mixed", "vocab", "trial"].includes(k)) {
       if (k === "learn") { if (LES[S.n].learn.every((_, i) => partDone(S.n, i))) store.set("done" + S.n + "-learn", 1); }
       else store.set("done" + S.n + "-" + k, 1);
     }
@@ -421,7 +508,24 @@
     } else if (k === "test") {
       const pct = Math.round(S.score / S.total * 100);
       store.set("best" + S.n, Math.max(pct, best(S.n)));
-      out = `<div class="fin"><div class="score">${pct}%</div><div><h1>${pct >= 90 ? "★ Excellent." : pct >= 70 ? "Good work." : "Keep going."}</h1><p class="muted" style="margin:4px 0 0">${S.score} of ${S.total} right. ${pct >= 90 ? "You earned the star. Frøya is proud." : "Get 90% or more for a ★."}</p></div></div>${missedList(wrong)}${endActions(S.n, k)}`;
+      const door = pct >= 90 && !trialBest(S.n);
+      out = `<div class="fin"><div class="score">${pct}%</div><div><h1>${pct >= 90 ? "★ Excellent." : pct >= 70 ? "Good work." : "Keep going."}</h1><p class="muted" style="margin:4px 0 0">${S.score} of ${S.total} right. ${pct >= 90 ? "You earned the star. Frøya is proud." : "Get 90% or more for a ★."}</p></div></div>${door ? `<div class="door">${pic("cat", "happy", 48)}<p><b>Frøya wants a word.</b> Something new opened on this lesson’s page.</p></div>` : ""}${missedList(wrong)}${endActions(S.n, k, door ? "See what opened" : "")}`;
+    } else if (k === "trial") {
+      const slips = S.total - S.score, perfect = slips === 0;
+      const pct = perfect ? 100 : Math.min(99, Math.round(S.score / S.total * 100));
+      const prev = trialBest(S.n), isBest = pct > prev, tier = trialTier(pct), hs = Math.max(pct, prev);
+      if (isBest) store.set("trial" + S.n, pct);
+      const head = perfect ? "Perfect." : pct >= 90 ? "Gold." : pct >= 70 ? "Close." : "Not yet.";
+      const line = perfect ? "Not one slip, no hints, no second tries. Frøya has nothing left to correct."
+        : pct >= 90 ? `${slips} ${slips === 1 ? "slip" : "slips"} from perfect. Midnight is next.`
+        : pct >= 70 ? "Gold starts at 90%. Read what you missed below, then try again."
+        : "This one is hard on purpose. Read what you missed below. It is in your Review list too.";
+      const reward = isBest && tier !== "ice" && trialTier(prev) !== tier ? `Your outline on the lesson page is now ${tier === "night" ? "midnight" : "gold"}.` : "";
+      S.restart = () => stageRoute(S.n, "trial", null, true);
+      $(".prog").classList.add("off"); const pf = $("#perf"); if (pf) pf.classList.add("off");
+      const cta = pct >= 90 ? `<a class="btn" href="#lesson-${S.n}">Back to lesson ${S.n}</a><button class="btn ghost" id="again">Go again</button>`
+        : `<button class="btn" id="again">Try again</button><a class="btn ghost" href="#lesson-${S.n}">Back to lesson ${S.n}</a>`;
+      out = `${medalHtml({ tier, pct, head, line, reward, hs, isBest, prev, mood: pct >= 90 ? "proud" : pct >= 70 ? "happy" : "idle" })}${missedList(wrong)}<div class="actions">${cta}</div>`;
     } else if (k === "tiles") {
       out = `<h1>Done.</h1><p class="muted">${first} of ${S.total} sentences built right the first time.</p><div class="actions"><a class="btn" href="#lesson-${S.n}">Back to lesson ${S.n}</a><button class="btn ghost" id="again">Play again</button></div>`;
     } else if (k === "learn") {
@@ -448,8 +552,8 @@
   document.addEventListener("focusout", () => setTimeout(() => { if (!/^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName)) document.body.classList.remove("typing"); }, 50));
 
   // ---------- public API for pages.js ----------
-  window.NORSK = { LES, TITLES, BLURBS, ALLQ, HOME, routes, store, best, done, partDone, getM, addM, delM, mix, pick, esc, clean, pic, setMood, render, setNav, startSession, noteHtml, allOf, markable, home, lessonPage, started, rereadHtml, STAGE_NAME, route };
-  if (window.__NORSK_TEST) window.__app = { get S() { return S; }, stageRoute, route };
+  window.NORSK = { LES, TITLES, BLURBS, ALLQ, HOME, routes, store, best, trialBest, trialOpen, done, partDone, getM, addM, delM, mix, pick, esc, clean, pic, setMood, render, setNav, startSession, noteHtml, allOf, markable, home, lessonPage, started, rereadHtml, STAGE_NAME, route };
+  if (window.__NORSK_TEST) window.__app = { get S() { return S; }, stageRoute, route, trialQueue };
 
   window.addEventListener("hashchange", route);
   window.addEventListener("DOMContentLoaded", route);

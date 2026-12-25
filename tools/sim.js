@@ -127,6 +127,21 @@ async function drive(env, label, opts = {}) {
   return st;
 }
 
+
+// Frøya's Trial helper: get the first `slips` questions wrong, the rest right. onWrong(i, queueLengthBefore) runs right after each wrong answer.
+async function driveSlips(env, slips, onWrong) {
+  const { w, d } = env; let i = 0;
+  if (d.querySelector(".intro")) d.getElementById("go").click();
+  while (w.__app.S && w.__app.S.cur && i < 100) {
+    const q = w.__app.S.cur, before = w.__app.S.queue.length;
+    d.getElementById("in").value = i < slips ? "zzz qqq" : q.a[0];
+    d.getElementById("go").click();
+    if (i < slips && onWrong) onWrong(i, before);
+    d.getElementById("go").click(); i++;
+  }
+  return i;
+}
+
 (async () => {
   const t0 = Date.now();
   let env = await boot("");
@@ -177,6 +192,48 @@ async function drive(env, label, opts = {}) {
     const tw = await drive(env, `L${n} test wrong`, { allWrong: true });
     if (env.ls.getItem("best" + n) !== "100") bad(`L${n} test wrong`, "best overwritten");
     if (!/0%/.test(text(env.d.getElementById("qa")))) bad(`L${n} test wrong`, "no 0%");
+    // Frøya's Trial: opens with the star (the test above ended on 100%). 40 typed questions, strict rules, best score kept.
+    await go(env, `lesson-${n}`);
+    if (!env.d.querySelector(".tcard")) bad(`L${n} trial`, "no trial card after earning the star");
+    await go(env, `lesson-${n}-trial`);
+    {
+      const d = env.d, S0 = env.w.__app.S, Q = S0 && S0.queue || [];
+      if (!d.querySelector(".trial-intro .say") || !/Frøya/.test(text(d.querySelector(".trial-intro .say")))) bad(`L${n} trial`, "Frøya intro missing");
+      if (!d.querySelector(".prog.off")) bad(`L${n} trial`, "progress row should be hidden during the intro");
+      const ownSet = new Set(N.allOf(N.LES[n]).map(q => q.q));
+      const olderSet = new Set(N.LES.slice(0, n).flatMap(L => N.allOf(L)).map(q => q.q));
+      if (Q.length !== 40) bad(`L${n} trial`, "queue length " + Q.length);
+      if (Q.some(q => q.o || q.write)) bad(`L${n} trial`, "multiple choice or writing task in the trial");
+      if (new Set(Q.map(q => q.q)).size !== Q.length) bad(`L${n} trial`, "duplicate questions");
+      const ownN = Q.filter(q => ownSet.has(q.q)).length;
+      if (ownN !== (n === 0 ? 40 : 28)) bad(`L${n} trial`, `${ownN} questions from the lesson itself`);
+      if (Q.some(q => !ownSet.has(q.q) && !olderSet.has(q.q))) bad(`L${n} trial`, "question from a later lesson");
+      if (n >= 2 && !Q.some(q => !ownSet.has(q.q) && N.allOf(N.LES[n - 1]).some(x => x.q === q.q))) bad(`L${n} trial`, "nothing from the previous lesson");
+      const stT = await drive(env, `L${n} trial`);
+      if (stT.right !== 40 || stT.wrong || stT.mc || stT.wrote) bad(`L${n} trial`, `perfect run: ${JSON.stringify(stT)}`);
+      const m = d.querySelector(".medal");
+      if (!m || !m.classList.contains("night")) bad(`L${n} trial`, "a perfect run should give the midnight card");
+      else {
+        if (m.querySelectorAll(".tw").length < 5) bad(`L${n} trial`, "midnight card has no sparkles");
+        if (!/Perfect\./.test(text(m.querySelector("h1")))) bad(`L${n} trial`, "no Perfect. heading");
+        if (m.querySelector(".mcat img").dataset.m !== "proud") bad(`L${n} trial`, "cat mood on a perfect run: " + m.querySelector(".mcat img").dataset.m);
+        if (!/Highest score 100%/.test(text(m.querySelector(".hsline")))) bad(`L${n} trial`, "highest score line: " + text(m.querySelector(".hsline")));
+      }
+      if (env.ls.getItem("trial" + n) !== "100") bad(`L${n} trial`, "trial best != 100: " + env.ls.getItem("trial" + n));
+      if (env.ls.getItem(`done${n}-trial`)) bad(`L${n} trial`, "trial should not write a done key");
+      if (BADTEXT.test(text(d.getElementById("qa")))) bad(`L${n} trial`, "bad text on the result: " + (text(d.getElementById("qa")).match(BADTEXT) || [])[0]);
+      await go(env, `lesson-${n}`);
+      const card = env.d.querySelector(".tcard");
+      if (!card || !card.classList.contains("night") || !/100%/.test(text(card))) bad(`L${n} trial`, "lesson page card should be midnight 100%");
+      if (n === 0 || n === 3 || n === 8) {
+        await go(env, `lesson-${n}-trial`);
+        await drive(env, `L${n} trial wrong`, { allWrong: true });
+        if (env.ls.getItem("trial" + n) !== "100") bad(`L${n} trial wrong`, "best overwritten by a worse run");
+        const m2 = env.d.querySelector(".medal");
+        if (!m2 || !m2.classList.contains("ice") || !/Not yet\./.test(text(m2))) bad(`L${n} trial wrong`, "expected the plain 'Not yet.' card");
+        if (m2 && /New best/.test(text(m2))) bad(`L${n} trial wrong`, "'New best' on a worse run");
+      }
+    }
     // boss: win, then lose
     await go(env, `lesson-${n}-boss`);
     st = await drive(env, `L${n} boss`);
@@ -204,10 +261,88 @@ async function drive(env, label, opts = {}) {
   }
   if (env.errors.length) bad("lessons", env.errors.slice(0, 5).join(" | "));
 
+  // ---- Frøya's Trial scenarios (fresh windows, so they do not disturb the run above)
+  {
+    // locked until the test has a star
+    for (const seed of [{}, { best2: "89" }]) {
+      const e = await boot("lesson-2-trial", seed);
+      if (e.w.location.hash !== "#lesson-2") bad("trial locked", "address not sent back: " + e.w.location.hash);
+      if (e.d.querySelector(".tcard") || e.w.__app.S) bad("trial locked", "trial started or card shown without a star");
+      if (!e.d.querySelector(".lhead")) bad("trial locked", "lesson page not shown");
+      if (e.errors.length) bad("trial locked", e.errors.join(" | "));
+    }
+    {
+      const e = await boot("lesson-2", { best2: "90" });
+      const c = e.d.querySelector(".tcard");
+      if (!c || !c.classList.contains("new") || !/Not tried yet/.test(text(c))) bad("trial unlock", "90% should open the trial: " + text(e.d.getElementById("page")).slice(-120));
+    }
+    // scoring tiers, highest score, strict rules
+    const e = await boot("lesson-3-trial", { best3: "95" });
+    const plan = [[5, "ice", 88, "Close."], [4, "gold", 90, "Gold."], [1, "gold", 98, "Gold."], [0, "night", 100, "Perfect."], [6, "ice", 85, "Close."]];
+    let best = 0;
+    for (const [slips, tier, pct, head] of plan) {
+      await go(e, "lesson-3-trial");
+      if (!e.d.querySelector(".trial-intro")) bad("trial run", "no intro on a fresh start");
+      let pill = null;
+      await driveSlips(e, slips, (i, before) => {
+        const S = e.w.__app.S, perf = e.d.getElementById("perf");
+        if (S.queue.length !== before - 1) bad("trial run", "wrong answer was re-queued (no second tries)");
+        if (e.d.getElementById("hintbtn")) bad("trial run", "hint button in the trial");
+        if (i === slips - 1) pill = { cls: perf.className, txt: text(perf) };
+      });
+      if (slips === 4 && !(pill && /gold/.test(pill.cls) && /4 slips/.test(pill.txt))) bad("trial run", "4 slips should still be gold: " + JSON.stringify(pill));
+      if (slips === 5 && !(pill && /out/.test(pill.cls) && /out of reach/.test(pill.txt))) bad("trial run", "5 slips should be out of reach: " + JSON.stringify(pill));
+      const m = e.d.querySelector(".medal");
+      if (!m || !m.classList.contains(tier)) bad("trial run", `${slips} slips: expected ${tier}, got ${m && m.className}`);
+      if (m && (!new RegExp(pct + "%").test(text(m.querySelector(".mscore"))) || !m.querySelector("h1").textContent.startsWith(head))) bad("trial run", `${slips} slips: ${text(m.querySelector(".mscore"))} ${text(m.querySelector("h1"))}`);
+      best = Math.max(best, pct);
+      if (e.ls.getItem("trial3") !== String(best)) bad("trial run", `${slips} slips: stored ${e.ls.getItem("trial3")}, expected ${best}`);
+      const txt = text(e.d.getElementById("qa"));
+      const upgraded = (slips === 4 && /now gold/.test(txt)) || (slips === 0 && /now midnight/.test(txt));
+      if ((slips === 4 || slips === 0) && !upgraded) bad("trial run", `${slips} slips: no outline-upgrade line`);
+      if ((slips === 5 || slips === 1 || slips === 6) && /outline on the lesson page/.test(txt)) bad("trial run", `${slips} slips: outline line should not show`);
+      if (slips === 6 && /New best/.test(txt)) bad("trial run", "'New best' shown for a worse run");
+      if (slips === 1 && !/New best/.test(txt)) bad("trial run", "'New best' missing at 98 after 90");
+      if (slips === 1 && !/1 slip from perfect/.test(txt)) bad("trial run", "no '1 slip from perfect' line");
+      if (e.d.querySelector(".prog:not(.off)")) bad("trial run", "progress row still visible on the result");
+      if (slips === 0) { const mist = JSON.parse(e.ls.getItem("mistakes") || "[]"); if (!mist.length) bad("trial run", "trial misses not saved to Review"); }
+      if (m && /Gold\.|Perfect\./.test(m.querySelector("h1").textContent) && m.querySelector(".tw") === null) bad("trial run", "no glints on a gold or midnight card");
+    }
+    // "Go again" skips the intro
+    {
+      await go(e, "lesson-3-trial"); await driveSlips(e, 40);
+      e.d.getElementById("again").click(); await tick(e.w, 5);
+      if (e.d.querySelector(".trial-intro") || !e.w.__app.S || e.w.__app.S.kind !== "trial" || e.w.__app.S.queue.length !== 40) bad("trial again", "restart should skip the intro and build a new 40-question run");
+    }
+    if (e.errors.length) bad("trial runs", e.errors.slice(0, 3).join(" | "));
+    // the hint on the test result
+    {
+      const e1 = await boot("lesson-1-test", { best1: "40" });
+      await drive(e1, "door test");
+      if (!e1.d.querySelector(".door") || !/See what opened/.test(text(e1.d.querySelector(".actions")))) bad("trial door", "no hint after the first star");
+      const e2 = await boot("lesson-1-test", { best1: "95", trial1: "80" });
+      await drive(e2, "door test 2");
+      if (e2.d.querySelector(".door")) bad("trial door", "hint shown after the trial was already played");
+      const e3 = await boot("lesson-1-test", {});
+      await drive(e3, "door test 3", { allWrong: true });
+      if (e3.d.querySelector(".door")) bad("trial door", "hint shown without a star");
+    }
+    // marks on the home list, and reset
+    {
+      const e1 = await boot("", { best1: "95", trial1: "100", best2: "95", trial2: "93", best3: "95", trial3: "70" });
+      if (!e1.d.querySelector(".toc li:nth-child(2) .tm.night")) bad("trial marks", "no midnight mark on lesson 1");
+      if (!e1.d.querySelector(".toc li:nth-child(3) .tm.gold")) bad("trial marks", "no gold mark on lesson 2");
+      if (e1.d.querySelector(".toc li:nth-child(4) .tm")) bad("trial marks", "mark shown for a 70% trial");
+      e1.d.getElementById("reset").click();
+      if (e1.ls.getItem("trial1") || e1.ls.getItem("trial2") || e1.ls.getItem("best1")) bad("trial reset", "trial scores not cleared");
+    }
+  }
+
   // ---- home after everything
   await go(env, "");
   t = text(env.d.getElementById("page"));
   if (!/All done/.test(t)) bad("home done", "expected All done: " + t.slice(0, 160));
+  if (env.d.querySelectorAll(".toc .tm.night").length !== 9) bad("home done", "midnight marks = " + env.d.querySelectorAll(".toc .tm.night").length);
   if (env.d.querySelectorAll(".pips i.on").length !== 36) bad("home done", "pips on = " + env.d.querySelectorAll(".pips i.on").length);
 
   // ---- review: mistakes were saved by the wrong runs
