@@ -1,0 +1,321 @@
+// Plays the real app in jsdom: every stage of every lesson, right answers and wrong ones,
+// plus review, vocabulary, the match game and the grammar page.
+//   npm i jsdom            (or set JSDOM=/path/to/node_modules/jsdom)
+//   node tools/sim.js
+const fs = require("fs"), path = require("path");
+const { JSDOM, VirtualConsole } = require(process.env.JSDOM || "jsdom");
+const root = path.join(__dirname, "..");
+const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
+const scripts = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map(m => m[1]);
+const bare = html.replace(/<script src="[^"]+"><\/script>/g, "");
+const code = Object.fromEntries(scripts.map(f => [f, fs.readFileSync(path.join(root, f), "utf8")]));
+
+const problems = [], notes = [];
+const bad = (where, msg) => { problems.push(`${where}: ${msg}`); };
+const BADTEXT = /undefined|NaN|\[object|\bnull\b/;
+
+async function boot(hash = "", seed = {}) {
+  const errors = [];
+  const vc = new VirtualConsole();
+  vc.on("jsdomError", e => errors.push("jsdomError: " + (e.detail && e.detail.stack || e.message)));
+  vc.on("error", (...a) => errors.push("console.error: " + a.join(" ")));
+  const dom = new JSDOM(bare, { url: "http://localhost/" + (hash ? "#" + hash : ""), runScripts: "outside-only", pretendToBeVisual: true, virtualConsole: vc });
+  const w = dom.window;
+  await new Promise(r => w.document.readyState === "complete" ? r() : w.addEventListener("load", r));
+  w.scrollTo = () => { }; w.Element.prototype.scrollIntoView = () => { };
+  w.matchMedia = w.matchMedia || (() => ({ matches: false }));
+  w.confirm = () => true;
+  Object.entries(seed).forEach(([k, v]) => w.localStorage.setItem(k, v));
+  w.__NORSK_TEST = true;
+  w.addEventListener("error", e => errors.push("window error: " + e.message));
+  for (const f of scripts) { try { w.eval(code[f]); } catch (e) { errors.push(`script ${f}: ${e.stack}`); } }
+  await tick(w, 5);
+  return { w, d: w.document, errors, ls: w.localStorage };
+}
+const tick = (w, ms = 0) => new Promise(r => w.setTimeout(r, ms));
+async function go(env, hash) {
+  const w = env.w;
+  if (w.location.hash.replace(/^#/, "") === hash) w.__app.route(); else w.location.hash = hash;
+  await tick(w, 5);
+}
+const text = el => (el ? el.textContent.replace(/\s+/g, " ").trim() : "");
+const NAMES = () => global.__NAMES || [];
+
+function mutate(q) {
+  const a = q.a[0], t = a.split(" ");
+  if (t.length >= 2) { const r = t.slice().reverse().join(" "); return r === a ? a + " x" : r; }
+  return a + "x";
+}
+function tilesFor(env, q) {
+  const { w, d } = env, names = w.NAMES || [];
+  const tw = x => { x = x.replace(/[.,!?]/g, ""); return names.find(n => n.toLowerCase() === x.toLowerCase()) || x.toLowerCase(); };
+  return q.a[0].split(" ").map(tw);
+}
+
+// Drive the current session to its end. opts: { wrongFirst, allWrong }
+async function drive(env, label, opts = {}) {
+  const { w, d } = env, st = { right: 0, wrong: 0, steps: 0, wrote: 0, mc: 0, typed: 0, tiles: 0 };
+  const mood = () => { const i = d.querySelector("#cat img"); return i ? i.dataset.m : (d.querySelector("#cat") ? "fallback" : "none"); };
+  const checkMood = (ok, kindLabel) => {
+    const m = mood();
+    if (m !== (ok ? "happy" : "oops")) bad(label, `cat mood after ${ok ? "right" : "wrong"} answer is ${m} (${kindLabel})`);
+  };
+  const checkFb = () => {
+    const out = d.getElementById("out");
+    if (!out) return bad(label, "no #out after answering");
+    const t = text(out);
+    if (BADTEXT.test(t)) bad(label, "bad text in feedback: " + t.slice(0, 160));
+    if (!out.querySelector(".fb")) bad(label, "no feedback card");
+  };
+  while (st.steps++ < 4000) {
+    const S = w.__app.S;
+    if (!S) { bad(label, "session vanished"); break; }
+    if (d.querySelector(".intro")) { d.getElementById("go").click(); continue; }
+    if (!S.cur) break;
+    const q = S.cur;
+    if (q.write) {
+      const go1 = d.getElementById("go"); go1.click();
+      if (!d.querySelector(".model")) bad(label, "no model answer shown");
+      d.getElementById("go").click(); st.wrote++; continue;
+    }
+    const first = !S.wrong.has(q);
+    const wrongNow = opts.allWrong || (opts.wrongFirst && first);
+    if (q.o) {
+      st.mc++;
+      const opts2 = [...d.querySelectorAll(".opt")];
+      if (opts2.length < 2) bad(label, "MC with <2 options: " + q.q);
+      const labelOf = b => text(b.querySelector("span"));
+      const pickB = wrongNow ? opts2.find(b => labelOf(b) !== q.a[0]) : opts2.find(b => labelOf(b) === q.a[0]);
+      if (!pickB) { bad(label, "MC option missing for " + q.q); break; }
+      pickB.click(); checkFb();
+      const right = !!d.querySelector(".fb.ok"); checkMood(right, "mc");
+      if (right === wrongNow) bad(label, `MC graded wrong: ${q.q}`);
+      right ? st.right++ : st.wrong++;
+      d.getElementById("go").click(); continue;
+    }
+    if (S.kind === "tiles") {
+      st.tiles++;
+      let words = tilesFor(env, q);
+      if (wrongNow) words = words.slice().reverse();
+      for (const wd of words) {
+        const t = [...d.querySelectorAll(".tiles .tile")].find(b => text(b) === wd);
+        if (!t) { bad(label, `tile "${wd}" missing for ${q.a[0]}`); break; }
+        t.click();
+      }
+      d.getElementById("go").click(); checkFb();
+      const right = !!d.querySelector(".fb.ok");
+      right ? st.right++ : st.wrong++;
+      d.getElementById("go").click(); continue;
+    }
+    // typed
+    st.typed++;
+    const inp = d.getElementById("in");
+    if (!inp) { bad(label, "no input for " + q.q); break; }
+    inp.value = wrongNow ? mutate(q) : q.a[0];
+    d.getElementById("go").click(); checkFb();
+    const ok = !!d.querySelector(".fb.ok"); checkMood(ok, "typed");
+    if (S.kind === "boss") { const tr = d.getElementById("troll"); if (!tr.classList.contains(ok ? "hit" : "taunt")) bad(label, "troll animation class missing"); }
+    if (S.kind === "learn" && !ok && !/Re-read/.test(text(d.getElementById("out")))) bad(label, "no re-read link on a wrong learn answer: " + q.q);
+    if (!wrongNow && !ok) bad(label, `right answer rejected: ${q.q} -> ${q.a[0]}`);
+    if (!ok && !d.querySelector(".fb.no .diff")) bad(label, `no diff for wrong typed answer: ${q.q}`);
+    ok ? st.right++ : st.wrong++;
+    d.getElementById("go").click();
+    if (S.cur === null && w.__app.S === S && S.kind !== "boss" && mood() !== "happy" && !d.querySelector(".intro") && S.kind) { /* finished: cat is happy */ }
+    else if (w.__app.S.cur && mood() !== "idle") bad(label, "cat did not return to idle after Next: " + mood());
+  }
+  if (st.steps >= 4000) bad(label, "did not finish");
+  return st;
+}
+
+(async () => {
+  const t0 = Date.now();
+  let env = await boot("");
+  const w0 = env.w, N = w0.NORSK;
+  const nLessons = N.LES.filter(Boolean).length;
+  if (nLessons !== 9) bad("boot", "expected 9 lessons, got " + nLessons);
+  global.__NAMES = w0.NAMES;
+  if (env.errors.length) bad("boot", env.errors.join(" | "));
+
+  // ---- home
+  let t = text(env.d.getElementById("page"));
+  if (env.d.querySelectorAll(".toc li").length !== 9) bad("home", "toc rows != 9");
+  if (!/Start here/.test(t)) bad("home", "no Start here: " + t.slice(0, 120));
+  if (env.d.querySelector("#cat")) bad("home", "mascot on the front page");
+  // nav highlighting
+  if (!env.d.querySelector('.nav [data-nav="lessons"][aria-current]')) bad("nav", "lessons not highlighted");
+
+  // ---- lesson pages + every stage
+  for (let n = 0; n <= 8; n++) {
+    await go(env, "lesson-" + n);
+    const lt = text(env.d.getElementById("page"));
+    if (!/Class mode/.test(lt) || !/Play mode/.test(lt)) bad("lesson " + n, "page incomplete: " + lt.slice(0, 80));
+    const partRows = env.d.querySelectorAll(".parts li").length;
+    if (partRows !== N.LES[n].learn.length) bad("lesson " + n, "parts rows " + partRows);
+
+    // learn (alternate: wrong-first on odd lessons)
+    await go(env, `lesson-${n}-learn`);
+    let st = await drive(env, `L${n} learn`, { wrongFirst: n % 2 === 1 });
+    for (let p = 0; p < N.LES[n].learn.length; p++) if (!env.ls.getItem(`part${n}-${p}`)) bad(`L${n} learn`, `part ${p} not saved`);
+    if (!env.ls.getItem(`done${n}-learn`)) bad(`L${n} learn`, "done-learn not saved");
+    notes.push(`L${n} learn: ${st.right} right, ${st.wrong} wrong, ${st.mc} MC, ${st.typed} typed`);
+
+    for (const kind of ["practice", "challenge"]) {
+      await go(env, `lesson-${n}-${kind}`);
+      st = await drive(env, `L${n} ${kind}`, { wrongFirst: n % 3 === 0 });
+      if (!env.ls.getItem(`done${n}-${kind}`)) bad(`L${n} ${kind}`, "done not saved");
+      const fin = text(env.d.getElementById("qa"));
+      if (!/right the first time/.test(fin)) bad(`L${n} ${kind}`, "finish text: " + fin.slice(0, 100));
+      if (kind === "challenge" && st.wrote < 1) bad(`L${n} challenge`, "no writing task seen");
+      if (kind === "practice" && st.wrote) bad(`L${n} practice`, "writing task in practice");
+    }
+    // test: all right, then all wrong (best must stay)
+    await go(env, `lesson-${n}-test`);
+    st = await drive(env, `L${n} test`);
+    if (env.ls.getItem("best" + n) !== "100") bad(`L${n} test`, "best != 100: " + env.ls.getItem("best" + n));
+    if (st.wrote) bad(`L${n} test`, "writing in test");
+    await go(env, `lesson-${n}-test`);
+    const tw = await drive(env, `L${n} test wrong`, { allWrong: true });
+    if (env.ls.getItem("best" + n) !== "100") bad(`L${n} test wrong`, "best overwritten");
+    if (!/0%/.test(text(env.d.getElementById("qa")))) bad(`L${n} test wrong`, "no 0%");
+    // boss: win, then lose
+    await go(env, `lesson-${n}-boss`);
+    st = await drive(env, `L${n} boss`);
+    if (!env.ls.getItem("boss" + n)) bad(`L${n} boss`, "boss not saved");
+    if (!/Tore is defeated/.test(text(env.d.getElementById("qa")))) bad(`L${n} boss`, "no win screen");
+    else {
+      const cm = env.d.querySelector("#cat img").dataset.m, tm = env.d.querySelector("#troll img").dataset.m;
+      if (cm !== "proud") bad(`L${n} boss win`, "cat mood " + cm);
+      if (tm !== "shock") bad(`L${n} boss win`, "troll mood " + tm);
+    }
+    await go(env, `lesson-${n}-boss`);
+    await drive(env, `L${n} boss lose`, { allWrong: true });
+    if (!/Tore wins/.test(text(env.d.getElementById("qa")))) bad(`L${n} boss lose`, "no lose screen: " + text(env.d.getElementById("qa")).slice(0, 80));
+    else {
+      const cm = env.d.querySelector("#cat img").dataset.m, tm = env.d.querySelector("#troll img").dataset.m;
+      if (cm !== "disappointed") bad(`L${n} boss lose`, "cat mood " + cm);
+      if (tm !== "smug") bad(`L${n} boss lose`, "troll mood " + tm);
+      if (!/🖤🖤🖤/.test(text(env.d.getElementById("hearts")))) bad(`L${n} boss lose`, "hearts " + text(env.d.getElementById("hearts")));
+    }
+    // tiles
+    await go(env, `lesson-${n}-tiles`);
+    st = await drive(env, `L${n} tiles`);
+    if (st.tiles < 3) bad(`L${n} tiles`, "only " + st.tiles + " tile questions");
+    if (st.wrong) bad(`L${n} tiles`, "right tile order graded wrong " + st.wrong + "x");
+  }
+  if (env.errors.length) bad("lessons", env.errors.slice(0, 5).join(" | "));
+
+  // ---- home after everything
+  await go(env, "");
+  t = text(env.d.getElementById("page"));
+  if (!/All done/.test(t)) bad("home done", "expected All done: " + t.slice(0, 160));
+  if (env.d.querySelectorAll(".pips i.on").length !== 36) bad("home done", "pips on = " + env.d.querySelectorAll(".pips i.on").length);
+
+  // ---- review: mistakes were saved by the wrong runs
+  const saved = JSON.parse(env.ls.getItem("mistakes") || "[]");
+  notes.push("mistakes saved after wrong runs: " + saved.length);
+  await go(env, "review");
+  if (!/Review my mistakes/.test(text(env.d.getElementById("page")))) bad("review", "hub missing");
+  await go(env, "review-mistakes");
+  let st = await drive(env, "review mistakes");
+  const left = JSON.parse(env.ls.getItem("mistakes") || "[]").length;
+  notes.push(`review pass 1: ${st.right} right; mistakes left ${left}`);
+  // keep clearing (cap is 25 per round)
+  for (let i = 0; i < 40 && JSON.parse(env.ls.getItem("mistakes") || "[]").length; i++) {
+    await go(env, "review-mixed"); await go(env, "review-mistakes");
+    if (!env.w.__app.S) break;
+    await drive(env, "review mistakes loop");
+  }
+  const left2 = JSON.parse(env.ls.getItem("mistakes") || "[]").length;
+  if (left2) bad("review", `${left2} mistakes never cleared`);
+  await go(env, "review-mistakes");
+  if (!/No mistakes saved/.test(text(env.d.getElementById("page")))) bad("review", "empty state missing");
+  await go(env, "review-mixed");
+  st = await drive(env, "review mixed", { wrongFirst: true });
+  if (st.right < 20) bad("review mixed", "only " + st.right + " right");
+
+  // ---- vocabulary
+  await go(env, "vocab");
+  const vrows = env.d.querySelectorAll(".vlist li").length;
+  if (vrows !== env.w.VOCAB.length) bad("vocab", `rows ${vrows} != ${env.w.VOCAB.length}`);
+  const search = env.d.getElementById("vq"); search.value = "katt"; search.dispatchEvent(new env.w.Event("input"));
+  if (!/en katt/.test(text(env.d.getElementById("vres")))) bad("vocab", "search katt failed");
+  search.value = "zzzzz"; search.dispatchEvent(new env.w.Event("input"));
+  if (!/No words match/.test(text(env.d.getElementById("vres")))) bad("vocab", "empty search state missing");
+  search.value = ""; search.dispatchEvent(new env.w.Event("input"));
+  env.d.querySelector('#vchips [data-t="v"]').click();
+  const verbRows = env.d.querySelectorAll(".vlist li").length;
+  if (!verbRows || verbRows >= vrows) bad("vocab", "verb chip filter: " + verbRows);
+  env.d.querySelector('#vchips [data-t="all"]').click();
+  const sel = env.d.getElementById("vl"); sel.value = "4"; sel.dispatchEvent(new env.w.Event("change"));
+  if (env.d.querySelectorAll(".vgroup").length !== 1) bad("vocab", "lesson filter groups");
+  if (BADTEXT.test(text(env.d.getElementById("vres")))) bad("vocab", "bad text in list: " + (text(env.d.getElementById("vres")).match(BADTEXT) || [])[0]);
+  for (const nn of [null, 0, 1, 2, 3, 4, 5, 6, 7, 8]) {
+    await go(env, nn == null ? "vocab-quiz" : "vocab-quiz-" + nn);
+    if (!env.w.__app.S) { bad("vocab quiz " + nn, "no session"); continue; }
+    const s1 = await drive(env, "vocab quiz " + nn, { wrongFirst: true });
+    if (!s1.right) bad("vocab quiz " + nn, "nothing right");
+    if (JSON.parse(env.ls.getItem("mistakes") || "[]").length) bad("vocab quiz " + nn, "vocab misses leaked into mistakes");
+  }
+  // Every vocab question, answered with its stored answer, must be accepted
+  {
+    const mod = env.w.NORSK;
+    for (let rep = 0; rep < 30; rep++) {
+      await go(env, "vocab-quiz"); await go(env, "vocab-quiz");
+      const Q = [...env.w.__app.S.queue];
+      for (const q of Q) {
+        if (!q.a.length || q.a.some(a => !a)) bad("vocab q", "empty answer in " + q.q);
+        if (!env.w.ENGINE.isCorrect(q, q.a[0])) bad("vocab q", "own answer rejected " + q.q);
+      }
+    }
+  }
+  for (const nn of [null, 0, 3]) {
+    await go(env, nn == null ? "vocab-match" : "vocab-match-" + nn);
+    const d = env.d;
+    for (let round = 0; round < 3; round++) {
+      const left = [...d.querySelectorAll(".m-l")], right = [...d.querySelectorAll(".m-r")];
+      if (left.length < 3 || left.length !== right.length) { bad("match " + nn, "bad grid " + left.length + "/" + right.length); break; }
+      // wrong pairing first
+      const l0 = left[0], r1 = right.find(r => r.dataset.id !== l0.dataset.id);
+      l0.click(); r1.click(); await tick(env.w, 520);
+      if (d.querySelector(".match .bad")) bad("match " + nn, "bad state not cleared");
+      for (const l of left) { const r = right.find(x => x.dataset.id === l.dataset.id); l.click(); r.click(); await tick(env.w, 460); }
+      const done = text(d.getElementById("mg"));
+      if (!/All matched/.test(done)) { bad("match " + nn, "no finish: " + done.slice(0, 80)); break; }
+      d.getElementById("nextset").click(); await tick(env.w, 5);
+    }
+  }
+
+  // ---- grammar
+  await go(env, "grammar");
+  const gt = text(env.d.getElementById("page"));
+  if (env.d.querySelectorAll(".refsec").length !== env.w.REFERENCE.length) bad("grammar", "sections");
+  if (env.d.querySelectorAll(".lnotes > details").length !== 9) bad("grammar", "lesson details");
+  if (BADTEXT.test(gt)) bad("grammar", "bad text: " + (gt.match(BADTEXT) || [])[0]);
+  env.d.querySelector("#refnav .chip").click();
+
+  // ---- reset, fresh storage compat: old keys only
+  await go(env, "");
+  env.d.getElementById("reset").click();
+  if (env.ls.getItem("best0") || env.ls.getItem("part0-0") || env.ls.getItem("mistakes")) bad("reset", "storage not cleared");
+  const realPrompt = N.LES[0].practice[0].q;
+  const fresh = await boot("", { best1: "95", boss2: "1", "done0-learn": "1", "done0-practice": "1", mistakes: JSON.stringify([realPrompt, "A prompt that no longer exists"]) });
+  const ft = text(fresh.d.getElementById("page"));
+  if (!/Continue/.test(ft)) bad("compat", "no Continue strip: " + ft.slice(0, 100));
+  if (!fresh.d.querySelector(".toc li:nth-child(2) .meta").textContent.includes("★")) bad("compat", "star from old best1 missing");
+  if (!fresh.d.querySelector(".toc li:nth-child(3) .meta").textContent.includes("⚔")) bad("compat", "boss mark from old boss2 missing");
+  if (!/Lesson 0, Challenge/.test(ft)) bad("compat", "continue should point at Lesson 0 Challenge: " + ft.slice(0, 160));
+  await go(fresh, "review-mistakes");
+  if (!fresh.w.__app.S) bad("compat", "old mistake prompt not found by review");
+  if (fresh.errors.length) bad("compat", fresh.errors.join(" | "));
+
+  // ---- the page background must stay #101114
+  const css = fs.readFileSync(path.join(root, "style.css"), "utf8");
+  if (!/--bg:#101114/.test(css) || !/body\{[^}]*background:var\(--bg\)/.test(css)) bad("css", "page background changed");
+
+  if (env.errors.length) bad("run", env.errors.slice(0, 5).join(" | "));
+  console.log(notes.slice(0, 12).join("\n"));
+  console.log(`\n${((Date.now() - t0) / 1000).toFixed(1)}s`);
+  if (problems.length) { console.log(`\n${problems.length} PROBLEMS`); problems.slice(0, 60).forEach(p => console.log(" - " + p)); process.exit(1); }
+  console.log("\nNo problems found.");
+  process.exit(0);
+})().catch(e => { console.error("sim crashed:", e); process.exit(2); });

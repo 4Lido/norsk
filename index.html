@@ -2,231 +2,57 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>NORSK — Learn Norwegian</title>
-<style>
-*{box-sizing:border-box}
-body{margin:0;background:#101114;color:#eeeeef;font-family:system-ui,sans-serif;line-height:1.6}
-header{padding:20px 7%;border-bottom:1px solid #292a30}
-a{color:inherit}
-header a{text-decoration:none;font-size:25px;font-weight:700;letter-spacing:4px}
-main{max-width:700px;margin:32px auto;padding:0 20px}
-.card{display:block;margin:14px 0;padding:20px;border:1px solid #34353d;border-radius:12px;background:#191a20;text-decoration:none;transition:transform .15s,border-color .15s,background .15s}
-.card:hover{border-color:#8a8c97;background:#1f2027;transform:translateY(-2px)}
-.card:active{transform:scale(.98)}
-.play{border-color:#4d7a4b}
-button,input{font:inherit;font-size:16px;border-radius:8px;padding:10px 16px;margin:8px 8px 0 0}
-button{border:0;background:#eeeeef;color:#151519;cursor:pointer;transition:transform .12s,filter .15s}
-button:hover{filter:brightness(.82)}
-button:active{transform:scale(.95)}
-.tile{background:#2a2b33;color:#eee;border:1px solid #55565f}
-.tile:hover{filter:brightness(1.4)}
-input{width:100%;background:#101114;color:#fff;border:1px solid #55565f;transition:border-color .15s}
-input:focus{outline:none;border-color:#9a9ca8}
-.muted{color:#a8a9b2}.good{color:#8fd19e}.bad{color:#f0a0a0}
-.row{display:flex;align-items:center;gap:12px}
-.bar{height:12px;background:#34353d;border-radius:6px;overflow:hidden;flex:1}
-.bar div{height:100%;background:#c0504d;transition:width .3s}
-.bar .fill{background:#5fae6b}
-.built{min-height:56px;padding:6px;border-bottom:2px solid #55565f;margin:10px 0}
-.px{image-rendering:pixelated}
-.mbox{position:relative;flex:none}
-.arena{display:flex;justify-content:space-between;align-items:flex-end;margin:10px 0}
-#page.in{animation:pg .25s ease-out}
-@keyframes pg{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-.hit>*{animation:hit .45s}
-@keyframes hit{0%{filter:brightness(0) invert(1);transform:translateX(-10px)}25%{filter:brightness(0) invert(1);transform:translateX(10px)}50%{filter:none;transform:translateX(-6px)}75%{transform:translateX(4px)}100%{filter:none;transform:none}}
-.taunt>*{animation:bob .5s}
-@keyframes bob{0%,100%{transform:none}30%{transform:translateY(-8px)}60%{transform:translateY(0)}80%{transform:translateY(-4px)}}
-.sp{position:absolute;pointer-events:none;opacity:0;animation:sp .9s ease-out forwards}
-@keyframes sp{0%{opacity:1;transform:translate(0,0) scale(.6)}100%{opacity:0;transform:translate(var(--x),-46px) scale(1.2)}}
-</style>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>NORSK: Learn Norwegian</title>
+<meta name="description" content="A Norwegian course that works like a class: short lessons, grammar explained, and answers that tell you why.">
+<meta name="theme-color" content="#101114">
+<meta name="color-scheme" content="dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="NORSK">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preload" href="fonts/literata-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header><a href="#">NORSK</a></header>
-<main id="page"></main>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#">NORSK</a>
+    <nav class="nav" aria-label="Main">
+      <a href="#" data-nav="lessons">Lessons</a>
+      <a href="#review" data-nav="review">Review</a>
+      <a href="#vocab" data-nav="vocab">Vocabulary</a>
+      <a href="#grammar" data-nav="grammar">Grammar</a>
+    </nav>
+  </div>
+</header>
+<main class="wrap"><div id="page"></div></main>
+<nav class="tabbar" aria-label="Main">
+  <a href="#" data-nav="lessons"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5C4 4.7 4.7 4 5.5 4H11v15H5.5c-.8 0-1.5-.7-1.5-1.5v-12zM20 5.5c0-.8-.7-1.5-1.5-1.5H13v15h5.5c.8 0 1.5-.7 1.5-1.5v-12z"/></svg>Lessons</a>
+  <a href="#review" data-nav="review"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4.5V11h-6.5"/></svg>Review</a>
+  <a href="#vocab" data-nav="vocab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r=".6"/><circle cx="4.5" cy="12" r=".6"/><circle cx="4.5" cy="18" r=".6"/></svg>Vocab</a>
+  <a href="#grammar" data-nav="grammar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M10 4v16"/></svg>Grammar</a>
+</nav>
+<noscript><p style="padding:20px;color:#e9ebf0">NORSK needs JavaScript to run.</p></noscript>
+<script src="lib.js"></script>
+<script src="vocab.js"></script>
+<script src="engine.js"></script>
+<script src="reference.js"></script>
 <script src="lesson0.js"></script>
 <script src="lesson1.js"></script>
 <script src="lesson2.js"></script>
 <script src="lesson3.js"></script>
-<script>
-const LS = [window.LESSON0, window.LESSON1, window.LESSON2, window.LESSON3], page = document.getElementById("page");
-const PIXELATED = {cat: true, troll: true};
-const TROLL_FACES = false;                    // true = Tore's face changes during the fight (smug / shocked)
-const CAT = 96, CATBIG = 144, TROLL = 144;   // multiples of 48 keep 48x48 pixel art sharp
-const titles = ["First letters and words","Sentences, pronouns and verbs","Negation and joining words","Nouns and articles","Everyday vocabulary","Questions","Adjectives","Present tense","Combining sentences"];
-const names = {learn:"1. Learn together",practice:"2. Practice",challenge:"3. Challenge",test:"4. Test"};
-const play = {boss:["⚔️ Boss fight","Tore the Troll wants to stop you learning. 3 hearts. Wrong answers cost one."],tiles:["🧩 Word tiles","Tap words to build the sentence. No typing."]};
-let L, n, queue, stage, score, total, missed, hearts, built, tiles;
-const clean = s => s.toLowerCase().replace(/[.,!?]/g," ").replace(/\s+/g," ").trim();
-const mix = a => a.map(v=>[Math.random(),v]).sort((x,y)=>x[0]-y[0]).map(p=>p[1]);
-const store = (k, v) => { try { if (v !== undefined) localStorage.setItem(k, v); return Number(localStorage.getItem(k)) || 0; } catch { return 0; } };
-const best = (k, v) => store("best" + k, v);
-const getM = () => { try { return JSON.parse(localStorage.getItem("mistakes") || "[]"); } catch { return []; } };
-const setM = a => { try { localStorage.setItem("mistakes", JSON.stringify(a)); } catch {} };
-const addM = q => { const m = getM(); if (!m.includes(q.q)) setM([...m, q.q]); };
-const delM = q => setM(getM().filter(x => x !== q.q));
-const MOUTH = {idle:'<path d="M38 72H62" stroke="#401" stroke-width="4" stroke-linecap="round"/>', happy:'<path d="M34 68Q50 88 66 68Z" fill="#401"/>', shock:'<ellipse cx="50" cy="74" rx="7" ry="9" fill="#401"/>'};
-const troll = (m="idle", size=76) => `<svg viewBox="0 0 100 100" width="${size}" height="${size}"><polygon points="20,52 0,28 28,38" fill="#5b8c5a"/><polygon points="80,52 100,28 72,38" fill="#5b8c5a"/><circle cx="50" cy="54" r="34" fill="#6fa86b"/><circle cx="38" cy="45" r="8" fill="#fff"/><circle cx="62" cy="45" r="8" fill="#fff"/><circle cx="38" cy="47" r="3.5" fill="#111"/><circle cx="62" cy="47" r="3.5" fill="#111"/><ellipse cx="50" cy="58" rx="8" ry="6" fill="#86bd82"/>${MOUTH[m]}</svg>`;
-// Your drawings: cat-idle/happy/oops/proud/disappointed.png and troll-idle/smug/shock.png. A missing file shows a simple placeholder.
-const pic = (k, m, s) => `<img class="${PIXELATED[k] ? "px" : ""}" src="${k}-${m}.png" data-k="${k}" data-m="${m}" style="height:${s}px;width:auto" alt="" onerror="swap(this,${s})">`;
-function swap(el, s) { const d = document.createElement("span"); d.innerHTML = el.dataset.k === "troll" ? troll({smug:"happy",shock:"shock"}[el.dataset.m] || "idle", s) : `<span style="font-size:${s*.7}px">🐱</span>`; el.replaceWith(d); }
-const lessons = () => LS.filter(Boolean);
-const allQs = () => lessons().flatMap(l => [...l.learn.flatMap(p=>p.qs), ...l.practice, ...l.challenge]);
-const NAMES = ["Kari","Ola","Sam","Oslo","Norge"];
-const tw = w => { w = w.replace(/[.,!?]/g, ""); return NAMES.find(x => x.toLowerCase() === w.toLowerCase()) || w.toLowerCase(); };
-const tileOk = q => !/^(Type|Translate to English|Fix|Which)/.test(q.q) && q.a[0].split(" ").length >= 2;
-const done = k => store("done" + n + "-" + k) ? " ✓" : "";
-const progBits = () => `<div class="bar"><div class="fill" style="width:${(total-queue.length)/total*100}%"></div></div><span>${total-queue.length} / ${total}</span>`;
-const back = () => stage === "review" ? `<a href="#">← Home</a>` : `<a href="#lesson-${n}">← Lesson ${n}</a>`;
-const finish = () => { if (stage !== "review") store("done" + n + "-" + stage, 1); };
-const render = (html, anim = true) => { page.innerHTML = html; if (anim) { page.classList.remove("in"); void page.offsetWidth; page.classList.add("in"); } };
-const sparkles = () => ["-28","-8","12","30"].map((x,i) => `<span class="sp" style="--x:${x}px;left:${20+i*18}px;top:10px;animation-delay:${i*.08}s">✨</span>`).join("");
-const setCat = (mood, spark) => { const b = document.getElementById("cat"); if (b) b.innerHTML = pic("cat", mood, CAT) + (spark ? sparkles() : ""); };
-const retrigger = (id, cls) => { const b = document.getElementById(id); if (!b) return; b.classList.remove("hit","taunt"); void b.offsetWidth; b.classList.add(cls); };
-
-function show() {
-  window.scrollTo(0,0);
-  if (location.hash === "#review") { n = undefined; return start("review"); }
-  const m = location.hash.match(/^#lesson-(\d)(?:-(\w+))?$/);
-  if (!m) {
-    const mc = getM().length;
-    render(`<h2>Learn Norwegian.</h2>` +
-      (mc ? `<a class="card play" href="#review">🔁 <b>Review my mistakes</b> (${mc})</a>` : `<p class="muted">No saved mistakes. Nice.</p>`) +
-      titles.map((t,i) => `<a class="card" href="#lesson-${i}">Lesson ${i}<br><b>${t}</b>${best(i)>=90 ? " ★" : ""}${store("boss"+i) ? " ⚔️" : ""}</a>`).join("") +
-      `<button class="tile" id="reset">Reset progress</button>`);
-    document.getElementById("reset").onclick = () => {
-      if (!confirm("Erase all scores, checkmarks and saved mistakes?")) return;
-      try { Object.keys(localStorage).filter(k => /^(best|boss|done|mistakes)/.test(k)).forEach(k => localStorage.removeItem(k)); } catch {}
-      show();
-    };
-    return;
-  }
-  n = Number(m[1]); L = LS[n];
-  if (!L) render(`<a href="#">← All lessons</a><h2>${titles[n]}</h2><p>Not written yet.</p>`);
-  else if (names[m[2]] || play[m[2]]) start(m[2]);
-  else render(`<a href="#">← All lessons</a><h2>${titles[n]}</h2><p class="muted">Best test score: ${best(n)}%. Get 90% for a ★.</p><h3>Class mode</h3>` +
-    Object.keys(names).map(k => `<a class="card" href="#lesson-${n}-${k}">${names[k]}${done(k)}</a>`).join("") + `<h3>Play mode</h3>` +
-    Object.keys(play).map(k => `<a class="card play" href="#lesson-${n}-${k}"><b>${play[k][0]}</b>${done(k)}<br><span class="muted">${play[k][1]}</span></a>`).join(""));
-}
-
-function start(s) {
-  stage = s; score = 0; missed = []; hearts = 3;
-  if (s === "review") queue = mix(getM().map(t => allQs().find(x => x.q === t)).filter(Boolean)).slice(0, 15);
-  else {
-    const own = [...L.learn.flatMap(p=>p.qs), ...L.practice, ...L.challenge];
-    if (s === "learn") queue = L.learn.flatMap(p => p.qs.map(q => ({...q, part:p})));
-    else if (s === "test" || s === "boss") {
-      const old = LS.slice(0, n).filter(Boolean).flatMap(l => [...l.practice, ...l.challenge]);
-      queue = mix([...mix(own).slice(0, 12), ...mix(old).slice(0, 4)]);
-    } else if (s === "tiles") queue = mix(own.filter(tileOk)).slice(0, 10);
-    else queue = mix([...L[s]]);
-  }
-  total = queue.length;
-  s === "tiles" ? askTiles() : ask();
-}
-
-function ask() {
-  if (stage === "boss" && hearts <= 0) {
-    render(back() + `<div class="arena"><div class="mbox">${pic("cat","disappointed",CATBIG)}</div><div class="mbox">${pic("troll","smug",TROLL)}</div></div><h2>Tore wins this round.</h2><p class="muted">You beat ${score} of ${total} questions.</p>` + missed.map(q => `<p>Review: ${q.q} → <b>${q.a[0]}</b></p>`).join("") + `<button id="again">Rematch</button>`);
-    document.getElementById("again").onclick = () => start("boss");
-    return;
-  }
-  if (!queue.length) {
-    finish();
-    let out = back() + (stage === "boss" ? `<div class="arena"><div class="mbox">${pic("cat","proud",CATBIG)}</div><div class="mbox">${pic("troll","shock",TROLL)}</div></div><h2>Tore is defeated! ⚔️</h2>` : `<div class="row">${pic("cat","happy",CAT)}<h2>Done!</h2></div>`);
-    if (stage === "boss") store("boss" + n, 1);
-    if (stage === "test") {
-      const pct = Math.round(score/total*100);
-      best(n, Math.max(pct, best(n)));
-      out += `<p>You scored ${pct}%.</p>` + missed.map(q => `<p>Review: ${q.q} → <b>${q.a[0]}</b></p>`).join("");
-    }
-    render(out + `<button id="again">Do it again</button>`);
-    document.getElementById("again").onclick = () => start(stage);
-    return;
-  }
-  const q = queue[0], boss = stage === "boss";
-  const label = boss ? play.boss[0] : stage === "review" ? "🔁 Review my mistakes" : names[stage];
-  render(`${back()}<h3>${label}</h3>
-    ${boss ? `<div class="arena"><div id="cat" class="mbox">${pic("cat","idle",CAT)}</div><div id="troll" class="mbox">${pic("troll","idle",TROLL)}</div></div>
-      <div class="row"><span>Tore</span><div class="bar"><div id="hp" style="width:${queue.length/total*100}%"></div></div><span id="hearts">${"❤️".repeat(hearts)}</span></div>`
-      : `<div class="row"><div id="cat" class="mbox">${pic("cat","idle",CAT)}</div>${progBits()}</div>`}
-    ${q.part ? `<div class="card"><b>${q.part.t}</b><br>${q.part.x}</div>` : ""}
-    <p><b>${q.q}</b></p>
-    ${stage==="learn" ? `<p class="muted">Hint: ${q.h}</p>` : ""}
-    <input id="in" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
-    <div>${["æ","ø","å"].map(c=>`<button class="key">${c}</button>`).join("")}</div>
-    <button id="go">Check</button>${stage==="practice" ? `<button id="hint">Hint</button>` : ""}
-    <div id="out"></div>`);
-  const input = document.getElementById("in"), go = document.getElementById("go"), out = document.getElementById("out");
-  let answered = false;
-  page.querySelectorAll(".key").forEach(b => b.onclick = () => { input.setRangeText(b.textContent, input.selectionStart, input.selectionEnd, "end"); input.focus(); });
-  const hint = document.getElementById("hint");
-  if (hint) hint.onclick = () => out.textContent = "Hint: " + q.h;
-  const check = () => {
-    if (answered) return ask();
-    if (!clean(input.value)) return;
-    answered = true;
-    const ok = q.a.some(a => clean(a) === clean(input.value));
-    queue.shift();
-    if (ok) { score++; if (stage === "review") delM(q); }
-    else {
-      addM(q);
-      if (stage === "test") missed.push(q);
-      else if (boss) { hearts--; missed.push(q); queue.push(q); }
-      else queue.push(q);
-    }
-    setCat(ok ? "happy" : "oops", ok);
-    if (boss) {
-      document.getElementById("hp").style.width = queue.length/total*100 + "%";
-      document.getElementById("hearts").textContent = "❤️".repeat(Math.max(hearts, 0));
-      retrigger("troll", ok ? "hit" : "taunt");
-      if (TROLL_FACES) document.getElementById("troll").innerHTML = pic("troll", ok ? "shock" : "smug", TROLL);
-    }
-    out.innerHTML = ok ? `<span class="good">${boss ? "Direct hit!" : "Correct!"}</span>` : `<span class="bad">Not quite. Answer: <b>${q.a[0]}</b>. Check spelling and word order.</span>`;
-    go.textContent = "Next";
-  };
-  go.onclick = check;
-  input.onkeydown = e => { if (e.key === "Enter") check(); };
-  input.focus();
-}
-
-function askTiles() {
-  if (!queue.length) {
-    finish();
-    render(back() + `<div class="row">${pic("cat","happy",CAT)}<h2>Done!</h2></div><p>${score} of ${total} sentences built right.</p><button id="again">Play again</button>`);
-    document.getElementById("again").onclick = () => start("tiles");
-    return;
-  }
-  const q = queue[0], words = q.a[0].split(" ").map(tw);
-  const extra = mix([...new Set(allQs().filter(tileOk).flatMap(x => x.a[0].split(" ").map(tw)))].filter(w => !words.includes(w))).slice(0, 3);
-  tiles = mix([...words, ...extra].map((w, i) => ({w, i}))); built = [];
-  let answered = false, ok, first = true;
-  const draw = () => {
-    render(`${back()}<h3>${play.tiles[0]}</h3><div class="row"><div id="cat" class="mbox">${pic("cat", answered ? (ok ? "happy" : "oops") : "idle", CAT)}${answered && ok ? sparkles() : ""}</div>${progBits()}</div><p><b>${q.q}</b></p>
-      <div class="built">${built.map(t => `<button class="tile" data-b="${t.i}">${t.w}</button>`).join("")}</div>
-      <div>${tiles.filter(t => !built.includes(t)).map(t => `<button class="tile" data-t="${t.i}">${t.w}</button>`).join("")}</div>
-      <button id="go">${answered ? "Next" : "Check"}</button><div id="out"></div>`, first);
-    first = false;
-    if (answered) {
-      document.getElementById("out").innerHTML = ok ? `<span class="good">Correct!</span>` : `<span class="bad">Not quite. Answer: <b>${q.a[0]}</b></span>`;
-      document.getElementById("go").onclick = askTiles;
-      return;
-    }
-    page.querySelectorAll("[data-t]").forEach(b => b.onclick = () => { built.push(tiles.find(t => t.i == b.dataset.t)); draw(); });
-    page.querySelectorAll("[data-b]").forEach(b => b.onclick = () => { built = built.filter(t => t.i != b.dataset.b); draw(); });
-    document.getElementById("go").onclick = () => {
-      if (!built.length) return;
-      answered = true; ok = q.a.some(a => clean(a) === clean(built.map(t => t.w).join(" ")));
-      if (ok) score++; else addM(q);
-      queue.shift(); draw();
-    };
-  };
-  draw();
-}
-
-window.addEventListener("hashchange", show);
-show();
-</script>
+<script src="lesson4.js"></script>
+<script src="lesson5.js"></script>
+<script src="lesson6.js"></script>
+<script src="lesson7.js"></script>
+<script src="lesson8.js"></script>
+<script src="extras.js"></script>
+<script src="app.js"></script>
+<script src="pages.js"></script>
 </body>
 </html>
