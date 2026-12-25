@@ -48,11 +48,12 @@ input:focus{outline:none;border-color:#9a9ca8}
 <script src="lesson0.js"></script>
 <script src="lesson1.js"></script>
 <script src="lesson2.js"></script>
+<script src="lesson3.js"></script>
 <script>
-const LS = [window.LESSON0, window.LESSON1, window.LESSON2], page = document.getElementById("page");
-const PIXELATED = {cat: true, troll: true};  // set troll to true if your troll is pixel art too
+const LS = [window.LESSON0, window.LESSON1, window.LESSON2, window.LESSON3], page = document.getElementById("page");
+const PIXELATED = {cat: true, troll: true};
 const TROLL_FACES = false;                    // true = Tore's face changes during the fight (smug / shocked)
-const CAT = 96, CATBIG = 144;                 // multiples of 48 keep pixel art sharp
+const CAT = 96, CATBIG = 144, TROLL = 144;   // multiples of 48 keep 48x48 pixel art sharp
 const titles = ["First letters and words","Sentences, pronouns and verbs","Negation and joining words","Nouns and articles","Everyday vocabulary","Questions","Adjectives","Present tense","Combining sentences"];
 const names = {learn:"1. Learn together",practice:"2. Practice",challenge:"3. Challenge",test:"4. Test"};
 const play = {boss:["⚔️ Boss fight","Tore the Troll wants to stop you learning. 3 hearts. Wrong answers cost one."],tiles:["🧩 Word tiles","Tap words to build the sentence. No typing."]};
@@ -72,6 +73,8 @@ const pic = (k, m, s) => `<img class="${PIXELATED[k] ? "px" : ""}" src="${k}-${m
 function swap(el, s) { const d = document.createElement("span"); d.innerHTML = el.dataset.k === "troll" ? troll({smug:"happy",shock:"shock"}[el.dataset.m] || "idle", s) : `<span style="font-size:${s*.7}px">🐱</span>`; el.replaceWith(d); }
 const lessons = () => LS.filter(Boolean);
 const allQs = () => lessons().flatMap(l => [...l.learn.flatMap(p=>p.qs), ...l.practice, ...l.challenge]);
+const NAMES = ["Kari","Ola","Sam","Oslo","Norge"];
+const tw = w => { w = w.replace(/[.,!?]/g, ""); return NAMES.find(x => x.toLowerCase() === w.toLowerCase()) || w.toLowerCase(); };
 const tileOk = q => !/^(Type|Translate to English|Fix|Which)/.test(q.q) && q.a[0].split(" ").length >= 2;
 const done = k => store("done" + n + "-" + k) ? " ✓" : "";
 const progBits = () => `<div class="bar"><div class="fill" style="width:${(total-queue.length)/total*100}%"></div></div><span>${total-queue.length} / ${total}</span>`;
@@ -125,13 +128,13 @@ function start(s) {
 
 function ask() {
   if (stage === "boss" && hearts <= 0) {
-    render(back() + `<div class="arena"><div class="mbox">${pic("cat","disappointed",CATBIG)}</div><div class="mbox">${pic("troll","smug",144)}</div></div><h2>Tore wins this round.</h2><p class="muted">You beat ${score} of ${total} questions.</p>` + missed.map(q => `<p>Review: ${q.q} → <b>${q.a[0]}</b></p>`).join("") + `<button id="again">Rematch</button>`);
+    render(back() + `<div class="arena"><div class="mbox">${pic("cat","disappointed",CATBIG)}</div><div class="mbox">${pic("troll","smug",TROLL)}</div></div><h2>Tore wins this round.</h2><p class="muted">You beat ${score} of ${total} questions.</p>` + missed.map(q => `<p>Review: ${q.q} → <b>${q.a[0]}</b></p>`).join("") + `<button id="again">Rematch</button>`);
     document.getElementById("again").onclick = () => start("boss");
     return;
   }
   if (!queue.length) {
     finish();
-    let out = back() + (stage === "boss" ? `<div class="arena"><div class="mbox">${pic("cat","proud",CATBIG)}</div><div class="mbox">${pic("troll","shock",144)}</div></div><h2>Tore is defeated! ⚔️</h2>` : `<div class="row">${pic("cat","happy",CAT)}<h2>Done!</h2></div>`);
+    let out = back() + (stage === "boss" ? `<div class="arena"><div class="mbox">${pic("cat","proud",CATBIG)}</div><div class="mbox">${pic("troll","shock",TROLL)}</div></div><h2>Tore is defeated! ⚔️</h2>` : `<div class="row">${pic("cat","happy",CAT)}<h2>Done!</h2></div>`);
     if (stage === "boss") store("boss" + n, 1);
     if (stage === "test") {
       const pct = Math.round(score/total*100);
@@ -145,7 +148,7 @@ function ask() {
   const q = queue[0], boss = stage === "boss";
   const label = boss ? play.boss[0] : stage === "review" ? "🔁 Review my mistakes" : names[stage];
   render(`${back()}<h3>${label}</h3>
-    ${boss ? `<div class="arena"><div id="cat" class="mbox">${pic("cat","idle",CAT)}</div><div id="troll" class="mbox">${pic("troll","idle",144)}</div></div>
+    ${boss ? `<div class="arena"><div id="cat" class="mbox">${pic("cat","idle",CAT)}</div><div id="troll" class="mbox">${pic("troll","idle",TROLL)}</div></div>
       <div class="row"><span>Tore</span><div class="bar"><div id="hp" style="width:${queue.length/total*100}%"></div></div><span id="hearts">${"❤️".repeat(hearts)}</span></div>`
       : `<div class="row"><div id="cat" class="mbox">${pic("cat","idle",CAT)}</div>${progBits()}</div>`}
     ${q.part ? `<div class="card"><b>${q.part.t}</b><br>${q.part.x}</div>` : ""}
@@ -178,7 +181,7 @@ function ask() {
       document.getElementById("hp").style.width = queue.length/total*100 + "%";
       document.getElementById("hearts").textContent = "❤️".repeat(Math.max(hearts, 0));
       retrigger("troll", ok ? "hit" : "taunt");
-      if (TROLL_FACES) document.getElementById("troll").innerHTML = pic("troll", ok ? "shock" : "smug", 120);
+      if (TROLL_FACES) document.getElementById("troll").innerHTML = pic("troll", ok ? "shock" : "smug", TROLL);
     }
     out.innerHTML = ok ? `<span class="good">${boss ? "Direct hit!" : "Correct!"}</span>` : `<span class="bad">Not quite. Answer: <b>${q.a[0]}</b>. Check spelling and word order.</span>`;
     go.textContent = "Next";
@@ -195,8 +198,8 @@ function askTiles() {
     document.getElementById("again").onclick = () => start("tiles");
     return;
   }
-  const q = queue[0], words = q.a[0].split(" ");
-  const extra = mix([...new Set(allQs().filter(tileOk).flatMap(x => x.a[0].split(" ")))].filter(w => !words.includes(w))).slice(0, 3);
+  const q = queue[0], words = q.a[0].split(" ").map(tw);
+  const extra = mix([...new Set(allQs().filter(tileOk).flatMap(x => x.a[0].split(" ").map(tw)))].filter(w => !words.includes(w))).slice(0, 3);
   tiles = mix([...words, ...extra].map((w, i) => ({w, i}))); built = [];
   let answered = false, ok, first = true;
   const draw = () => {
