@@ -156,7 +156,7 @@
       <h2 class="sec">Class mode</h2><ul class="stages">${stageRows}</ul>
       <h2 class="sec">Play mode</h2>
       <div class="playgrid">
-        <a class="pcard" href="#lesson-${n}-boss"><span class="ico">${pic("troll", "idle", 48)}</span><span><b>Boss fight${store.num("boss" + n) ? " ⚔️" : ""}</b><span>Tore the Troll wants to stop you learning. You have 3 hearts.</span></span></a>
+        <a class="pcard" href="#lesson-${n}-boss"><span class="ico">${pic("troll", "idle", 48)}</span><span><b>Boss fight${store.num("boss" + n) ? " ⚔️" : ""}</b><span>Tore the Troll wants to stop you learning. Frøya is on your side. You have 3 hearts.</span></span></a>
         <a class="pcard" href="#lesson-${n}-tiles"><span class="ico"><span class="mini-tiles"><i>jeg</i><i>er</i></span></span><span><b>Word tiles${done(n, "tiles") ? " ✓" : ""}</b><span>Tap words to build the sentence. No typing.</span></span></a>
       </div>`);
   }
@@ -217,7 +217,7 @@
     const label = S.label || STAGE_NAME[S.kind];
     const prog = boss
       ? `<div class="arena"><div id="cat" class="mbox" data-size="${CAT}">${pic("cat", "idle", CAT)}</div><div id="troll" class="mbox" data-size="${TROLL}">${pic("troll", "idle", TROLL)}</div></div>
-         <div class="prog"><span>Tore</span><div class="bar hp"><div id="fill" style="width:100%"></div></div><span class="hearts" id="hearts">${"❤️".repeat(S.hearts)}</span></div>`
+         <div class="prog"><span>Frøya vs Tore</span><div class="bar hp"><div id="fill" style="width:100%"></div></div><span class="hearts" id="hearts">${"❤️".repeat(S.hearts)}</span></div>`
       : `<div class="prog"><div id="cat" class="mbox" data-size="${CAT}">${pic("cat", "idle", CAT)}</div><div class="bar"><div id="fill" style="width:0"></div></div><span class="cnt" id="cnt">0 / ${S.total}</span></div>`;
     render(`<div class="sess-top"><a class="back" href="${S.back.href}">‹ ${esc(S.back.text)}</a><span class="lab">${esc(label)}</span></div>${prog}<div id="qa"></div>`);
   }
@@ -417,11 +417,11 @@
     if (k === "boss") {
       store.set("boss" + S.n, 1);
       setMood("cat", "proud", false, CATBIG); setMood("troll", "shock", false, TROLL);
-      out = `<h1>Tore is defeated! ⚔️</h1><p class="muted">You got through all ${S.total} questions and lost ${3 - S.hearts} of 3 hearts.</p>${missedList(wrong)}<div class="actions"><a class="btn" href="#lesson-${S.n}">Back to lesson ${S.n}</a><button class="btn ghost" id="again">Fight again</button></div>`;
+      out = `<h1>Tore is defeated! ⚔️</h1><p class="muted">You got through all ${S.total} questions and lost ${3 - S.hearts} of 3 hearts. Frøya is very proud of you.</p>${missedList(wrong)}<div class="actions"><a class="btn" href="#lesson-${S.n}">Back to lesson ${S.n}</a><button class="btn ghost" id="again">Fight again</button></div>`;
     } else if (k === "test") {
       const pct = Math.round(S.score / S.total * 100);
       store.set("best" + S.n, Math.max(pct, best(S.n)));
-      out = `<div class="fin"><div class="score">${pct}%</div><div><h1>${pct >= 90 ? "★ Excellent." : pct >= 70 ? "Good work." : "Keep going."}</h1><p class="muted" style="margin:4px 0 0">${S.score} of ${S.total} right. ${pct >= 90 ? "You earned the star." : "Get 90% or more for a ★."}</p></div></div>${missedList(wrong)}${endActions(S.n, k)}`;
+      out = `<div class="fin"><div class="score">${pct}%</div><div><h1>${pct >= 90 ? "★ Excellent." : pct >= 70 ? "Good work." : "Keep going."}</h1><p class="muted" style="margin:4px 0 0">${S.score} of ${S.total} right. ${pct >= 90 ? "You earned the star. Frøya is proud." : "Get 90% or more for a ★."}</p></div></div>${missedList(wrong)}${endActions(S.n, k)}`;
     } else if (k === "tiles") {
       out = `<h1>Done.</h1><p class="muted">${first} of ${S.total} sentences built right the first time.</p><div class="actions"><a class="btn" href="#lesson-${S.n}">Back to lesson ${S.n}</a><button class="btn ghost" id="again">Play again</button></div>`;
     } else if (k === "learn") {
@@ -439,7 +439,7 @@
   function bossLose() {
     setMood("cat", "disappointed", false, CATBIG); setMood("troll", "smug", false, TROLL);
     $("#hearts").textContent = "🖤🖤🖤";
-    qa().innerHTML = `<h1>Tore wins this round.</h1><p class="muted">You got ${S.score} of ${S.total} questions right.</p>${missedList([...S.wrong])}<div class="actions"><button class="btn" id="again">Rematch</button><a class="btn ghost" href="#lesson-${S.n}">Back to lesson ${S.n}</a></div>`;
+    qa().innerHTML = `<h1>Tore wins this round.</h1><p class="muted">You got ${S.score} of ${S.total} questions right. Frøya believes you can win the rematch.</p>${missedList([...S.wrong])}<div class="actions"><button class="btn" id="again">Rematch</button><a class="btn ghost" href="#lesson-${S.n}">Back to lesson ${S.n}</a></div>`;
     $("#again").onclick = () => stageRoute(S.n, "boss");
   }
 
