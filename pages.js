@@ -226,6 +226,45 @@
   }
   routes.push([/^grammar$/, grammarPage, "grammar"]);
 
+  // ---------------------------------------------------------------- settings
+  // Switches are stored only when they differ from the default (see opt() in app.js), and Reset progress never touches them.
+  const SWITCHES = [
+    { k: "nohints", on: () => !N.opt("nohints"), name: "Hints in practice", text: "Adds a Show hint button in Practice and Review. Turn it off for a harder run. Hints in the Learn stage always stay, because they are part of the teaching." },
+    { k: "nokeys", on: () => !N.opt("nokeys"), name: "æ ø å buttons", text: "Adds three letter buttons under the answer box. Turn them off if your keyboard already types æ, ø and å." },
+    { k: "calm", on: () => !N.opt("calm"), name: "Animations", text: "Sparkles, shaking, glowing and page fades. Turn them off if you want everything still." }
+  ];
+  function settingsPage() {
+    const rows = SWITCHES.map(x => `<li><button type="button" class="sw" role="switch" aria-checked="${x.on()}" data-k="${x.k}"><b>${esc(x.name)}</b><small>${esc(x.text)}</small><span class="track" aria-hidden="true"></span></button></li>`).join("");
+    render(`<div class="page-h"><h1>Settings</h1><p>Saved on this device only.</p></div>
+      <ul class="sets">${rows}</ul>
+      <section class="set-h"><h2>Report a wrong answer</h2>
+        <p>When the app marks your answer wrong, a small Report this question link appears under the explanation. It copies the question, your answer and what the app accepts. On a phone it opens the share sheet. Paste it in a message to send it. Nothing is sent from here.</p>
+        <div class="actions"><button type="button" class="btn ghost small" id="lastrep">Copy the last report</button></div></section>
+      <section class="danger" id="danger"><h2>Reset progress</h2>
+        <p>Erases every score, checkmark, boss win, Trial result and saved mistake on this device. Your settings stay.</p>
+        <div class="actions"><button type="button" class="btn red small" id="reset1">Reset progress</button></div></section>`);
+    $$(".sw").forEach(b => b.onclick = () => {
+      const x = SWITCHES.find(y => y.k === b.dataset.k), on = b.getAttribute("aria-checked") !== "true";
+      N.setOpt(x.k, !on);                         // the switch shows the feature, the stored option is the opposite
+      b.setAttribute("aria-checked", String(on));
+    });
+    const lr = $("#lastrep");
+    if (!N.getReport()) { lr.disabled = true; lr.textContent = "No report yet. Answer one wrong first."; }
+    lr.onclick = () => N.copyText(N.getReport()).then(() => { lr.textContent = "Copied. Paste it in a message."; }, () => { lr.textContent = "Could not copy"; });
+    const box = $("#danger");
+    $("#reset1").onclick = () => {
+      box.innerHTML = `<h2>Erase everything?</h2><p>Every score, checkmark, boss win, Trial result and saved mistake on this device will be deleted. This cannot be undone.</p>
+        <div class="actions"><button type="button" class="btn ghost small" id="reset-no">Cancel</button><button type="button" class="btn redsolid small" id="reset-yes">Yes, erase everything</button></div>`;
+      $("#reset-no").focus();
+      $("#reset-no").onclick = settingsPage;
+      $("#reset-yes").onclick = () => {
+        N.resetProgress();
+        box.innerHTML = `<h2>Progress erased</h2><p>Everything is back to the start. Your settings were kept.</p><div class="actions"><a class="btn small" href="#">Go to the lessons</a></div>`;
+      };
+    };
+  }
+  routes.push([/^settings$/, settingsPage, "settings"]);
+
   // If the page finished loading before this file ran, route again so the new routes apply.
   if (document.readyState !== "loading") N.route();
 })();

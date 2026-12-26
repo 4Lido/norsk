@@ -11,6 +11,8 @@ A Norwegian (Bokmål) course that works like a class. Short notes that explain t
 - **Vocabulary**: every word, grouped by lesson, searchable, with noun forms.
 - **Grammar**: quick tables plus every lesson note in one place.
 - **Wrong answers** are explained: what you wrote against the answer, what is different, the rule, a word-by-word gloss and a link back to the lesson note.
+- **Settings** (the gear in the header): turn the hint button in Practice off, hide the æ ø å buttons, turn animations off, copy the last question report, and Reset progress (red, at the bottom, two clicks).
+- **Report this question**: under a wrong answer, one tap copies the question, the answer given and what the app accepts (or opens the share sheet on a phone) so it can be pasted into a message. There is no server, nothing is sent automatically.
 - Works offline and can be added to the iPhone Home Screen.
 
 ## How it is built
@@ -26,11 +28,11 @@ Plain files, no build step. Open `index.html` (or serve the folder) and it runs.
 | `lesson0.js` to `lesson8.js` | the lessons |
 | `extras.js` | extra multiple-choice and writing items for lessons 0 to 3 |
 | `app.js` | home, lesson pages, question sessions, boss fight, tiles, Frøya’s Trial |
-| `pages.js` | review, vocabulary, match game, grammar |
+| `pages.js` | review, vocabulary, match game, grammar, settings |
 | `style.css`, `fonts/` | the look (page background is `#101114`) |
 | `sw.js`, `manifest.webmanifest`, icons | offline use and install |
 
-Progress is stored in `localStorage` under `best{n}`, `boss{n}`, `done{n}-{stage}`, `part{n}-{p}`, `trial{n}` (best Trial score) and `mistakes`.
+Progress is stored in `localStorage` under `best{n}`, `boss{n}`, `done{n}-{stage}`, `part{n}-{p}`, `trial{n}` (best Trial score) and `mistakes`. Settings are stored as `opt-calm`, `opt-nokeys` and `opt-nohints` (present = turned off, absent = default). Reset progress deletes only the progress keys, never the `opt-` ones.
 
 ## Adding or changing a lesson
 

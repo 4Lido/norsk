@@ -39,6 +39,14 @@ async function go(env, hash) {
   await tick(w, 5);
 }
 const text = el => (el ? el.textContent.replace(/\s+/g, " ").trim() : "");
+// Reset progress now lives at the bottom of Settings and needs two clicks.
+async function resetViaSettings(env) {
+  await go(env, "settings");
+  env.d.getElementById("reset1").click();
+  const yes = env.d.getElementById("reset-yes");
+  if (!yes) return bad("reset", "no confirmation step after the first click");
+  yes.click();
+}
 const NAMES = () => global.__NAMES || [];
 
 function mutate(q) {
@@ -351,7 +359,7 @@ async function driveSlips(env, slips, onWrong, onStep) {
       if (!e1.d.querySelector(".toc li:nth-child(2) .tm.night")) bad("trial marks", "no midnight mark on lesson 1");
       if (!e1.d.querySelector(".toc li:nth-child(3) .tm.gold")) bad("trial marks", "no gold mark on lesson 2");
       if (e1.d.querySelector(".toc li:nth-child(4) .tm")) bad("trial marks", "mark shown for a 70% trial");
-      e1.d.getElementById("reset").click();
+      await resetViaSettings(e1);
       if (e1.ls.getItem("trial1") || e1.ls.getItem("trial2") || e1.ls.getItem("best1")) bad("trial reset", "trial scores not cleared");
     }
   }
@@ -472,9 +480,119 @@ async function driveSlips(env, slips, onWrong, onStep) {
     if (e.errors.length) bad("tab bar", e.errors.join(" | "));
   }
 
+  // ---- settings: gear, switches, hints / letter buttons / calm mode, the two-step reset, and the question report
+  {
+    const e = await boot("");
+    const gear = e.d.querySelector("header .gear");
+    if (!gear || gear.getAttribute("href") !== "#settings") bad("settings", "no gear link to #settings in the header");
+    if (e.d.getElementById("reset")) bad("settings", "Reset progress should no longer be on the lesson list");
+    await go(e, "settings");
+    if (!/^Settings/.test(text(e.d.querySelector("#page h1")))) bad("settings", "page did not open");
+    if (!gear.hasAttribute("aria-current")) bad("settings", "gear not marked as the current page");
+    const sw = k => e.d.querySelector(`.sw[data-k="${k}"]`);
+    if (e.d.querySelectorAll(".sw").length !== 3) bad("settings", "expected 3 switches");
+    for (const k of ["nohints", "nokeys", "calm"]) {
+      if (sw(k).getAttribute("aria-checked") !== "true") bad("settings", k + " switch should start on");
+      sw(k).click();
+      if (e.ls.getItem("opt-" + k) !== "1" || sw(k).getAttribute("aria-checked") !== "false") bad("settings", k + " did not save when turned off");
+      sw(k).click();
+      if (e.ls.getItem("opt-" + k) !== null || sw(k).getAttribute("aria-checked") !== "true") bad("settings", k + " did not clear when turned on again");
+    }
+    sw("calm").click();
+    if (!e.d.documentElement.classList.contains("calm")) bad("settings", "calm class not applied right away");
+    sw("calm").click();
+    if (e.d.documentElement.classList.contains("calm")) bad("settings", "calm class not removed");
+    const lr = e.d.getElementById("lastrep");
+    if (!lr.disabled) bad("settings", "Copy the last report should be disabled before any report");
+    if (e.errors.length) bad("settings", e.errors.join(" | "));
+
+    // Open a practice run and answer correctly until a typed question (with a hint, if asked) is on screen.
+    const typedWith = async (seed, needHint = true) => {
+      const x = await boot("lesson-1-practice", seed);
+      for (let i = 0; i < 80 && x.w.__app.S && x.w.__app.S.cur; i++) {
+        const q = x.w.__app.S.cur, inp = x.d.getElementById("in");
+        if (inp && !q.write && (!needHint || q.h)) return x;
+        if (q.write) x.d.getElementById("skip").click();
+        else if (inp) { inp.value = q.a[0]; x.d.getElementById("go").click(); x.d.getElementById("go").click(); }
+        else if (q.o) { [...x.d.querySelectorAll(".opt")].find(o => o.textContent.slice(1).trim() === q.a[0]).click(); x.d.getElementById("go").click(); }
+        else x.d.getElementById("go").click();
+        await tick(x.w, 1);
+      }
+      return null;
+    };
+    const base = await typedWith({});
+    if (!base) bad("settings", "setup: no typed practice question with a hint found");
+    else {
+      if (!base.d.getElementById("hintbtn")) bad("settings", "hint button missing with the default settings");
+      if (base.d.querySelectorAll(".key").length !== 3) bad("settings", "letter buttons missing with the default settings");
+    }
+    const noH = await typedWith({ "opt-nohints": "1" });
+    if (noH && noH.d.getElementById("hintbtn")) bad("settings", "hint button still shown with hints off");
+    if (noH && noH.d.querySelectorAll(".key").length !== 3) bad("settings", "hints off should not hide the letter buttons");
+    const noK = await typedWith({ "opt-nokeys": "1" });
+    if (noK && noK.d.querySelector(".key")) bad("settings", "letter buttons still shown with them off");
+    if (noK && !noK.d.getElementById("hintbtn")) bad("settings", "hint button should stay when only the letter buttons are off");
+    if (noK && !noK.d.querySelector(".keys .hintbtn")) bad("settings", "hint button lost its row");
+    const both = await typedWith({ "opt-nokeys": "1", "opt-nohints": "1" });
+    if (both && both.d.querySelector(".keys")) bad("settings", "an empty letter row is left behind when both are off");
+    const calm = await boot("", { "opt-calm": "1" });
+    if (!calm.d.documentElement.classList.contains("calm")) bad("settings", "saved calm option not applied on load");
+
+    // reset: nothing happens until the second click, Cancel backs out, and the settings survive
+    const r = await boot("settings", { best1: "95", boss2: "1", mistakes: JSON.stringify(["x"]), "opt-calm": "1", "opt-nokeys": "1", "opt-nohints": "1" });
+    r.d.getElementById("reset1").click();
+    if (r.ls.getItem("best1") !== "95") bad("reset", "first click already erased progress");
+    if (!/Erase everything/.test(text(r.d.getElementById("danger")))) bad("reset", "no confirmation text");
+    if (r.d.activeElement !== r.d.getElementById("reset-no")) bad("reset", "Cancel should have the focus, so a stray Enter cannot erase");
+    r.d.getElementById("reset-no").click();
+    if (r.ls.getItem("best1") !== "95" || !r.d.getElementById("reset1")) bad("reset", "Cancel did not back out");
+    r.d.getElementById("reset1").click(); r.d.getElementById("reset-yes").click();
+    if (r.ls.getItem("best1") || r.ls.getItem("boss2") || r.ls.getItem("mistakes")) bad("reset", "progress not erased");
+    if (r.ls.getItem("opt-calm") !== "1" || r.ls.getItem("opt-nokeys") !== "1" || r.ls.getItem("opt-nohints") !== "1") bad("reset", "settings were erased by the reset");
+    if (!/Progress erased/.test(text(r.d.getElementById("danger")))) bad("reset", "no done message");
+    if (r.errors.length) bad("reset", r.errors.join(" | "));
+
+    // report: a wrong answer shows the link, it copies a readable text, and a right answer shows nothing
+    const rep = async (phone) => {
+      const x = await typedWith({}, false);
+      const sent = { copied: null, shared: null };
+      Object.defineProperty(x.w.navigator, "clipboard", { configurable: true, value: { writeText: async t => { sent.copied = t; } } });
+      if (phone) {
+        x.w.matchMedia = q => ({ matches: /pointer: coarse/.test(q) });
+        Object.defineProperty(x.w.navigator, "share", { configurable: true, value: async o => { sent.shared = o; } });
+      }
+      const q = x.w.__app.S.cur;
+      x.d.getElementById("in").value = "zzz"; x.d.getElementById("go").click();
+      const b = x.d.getElementById("report");
+      if (!b) { bad("report", "no Report link after a wrong answer"); return; }
+      b.click(); await tick(x.w, 5);
+      const t = phone ? sent.shared && sent.shared.text : sent.copied;
+      if (phone ? !sent.shared || sent.copied : !t) bad("report", phone ? "phone should use the share sheet" : "nothing copied");
+      if (t) for (const part of ["NORSK question report", "Lesson 1, Practice", "Question: " + q.q, "My answer: zzz", "Marked: wrong", q.a[0], "What I think is wrong:"])
+        if (!t.includes(part)) bad("report", "text is missing: " + part + "\n" + t);
+      if (!/Copied|Shared/.test(text(b))) bad("report", "no confirmation on the button: " + text(b));
+      if (x.d.activeElement !== x.d.getElementById("go")) bad("report", "focus should move to Next, so Enter does not copy again");
+      await go(x, "settings");
+      if (x.d.getElementById("lastrep").disabled) bad("report", "Copy the last report should work after a report");
+      if (x.errors.length) bad("report", x.errors.join(" | "));
+    };
+    await rep(false); await rep(true);
+    const ok = await typedWith({}, false);
+    ok.d.getElementById("in").value = ok.w.__app.S.cur.a[0]; ok.d.getElementById("go").click();
+    if (ok.d.getElementById("report")) bad("report", "Report link shown after a right answer");
+    // no clipboard at all: the text appears in a box to copy by hand
+    const nc = await typedWith({}, false);
+    Object.defineProperty(nc.w.navigator, "clipboard", { configurable: true, value: undefined });
+    nc.w.document.execCommand = () => false;
+    nc.d.getElementById("in").value = "zzz"; nc.d.getElementById("go").click();
+    nc.d.getElementById("report").click(); await tick(nc.w, 5);
+    const ta = nc.d.querySelector(".rtext");
+    if (!ta || !/NORSK question report/.test(ta.value)) bad("report", "no fallback text box when copying is not possible");
+  }
+
   // ---- reset, fresh storage compat: old keys only
+  await resetViaSettings(env);
   await go(env, "");
-  env.d.getElementById("reset").click();
   if (env.ls.getItem("best0") || env.ls.getItem("part0-0") || env.ls.getItem("mistakes")) bad("reset", "storage not cleared");
   const realPrompt = N.LES[0].practice[0].q;
   const fresh = await boot("", { best1: "95", boss2: "1", "done0-learn": "1", "done0-practice": "1", mistakes: JSON.stringify([realPrompt, "A prompt that no longer exists"]) });

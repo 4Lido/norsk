@@ -49,6 +49,14 @@
   const getM = () => store.json("mistakes", []);
   const addM = q => { const m = getM(); if (!m.includes(q.q)) store.set("mistakes", JSON.stringify([...m, q.q])); };
   const delM = q => store.set("mistakes", JSON.stringify(getM().filter(x => x !== q.q)));
+  // Settings. Each one is stored only when it differs from the default, as "opt-calm", "opt-nokeys", "opt-nohints".
+  // The "opt-" keys are not touched by Reset progress.
+  const opt = k => !!store.num("opt-" + k);
+  const applyOpts = () => document.documentElement.classList.toggle("calm", opt("calm"));
+  const setOpt = (k, on) => { if (on) store.set("opt-" + k, 1); else store.del("opt-" + k); applyOpts(); };
+  applyOpts();
+  const PROGRESS_KEYS = /^(best|boss|done|part|mistakes|tipseen|trial)/;
+  const resetProgress = () => store.keys().filter(k => PROGRESS_KEYS.test(k)).forEach(store.del);
   const mix = a => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
   const pick = a => a[Math.floor(Math.random() * a.length)];
 
@@ -124,7 +132,7 @@
     box.querySelectorAll(".sp").forEach(e => e.remove());
     if (img) { img.src = `${k}-${mood}.png`; img.dataset.m = mood; if (size) img.style.height = size + "px"; }
     else box.innerHTML = pic(k, mood, size || Number(box.dataset.size) || CAT);
-    if (spark) box.insertAdjacentHTML("beforeend", sparkles());
+    if (spark && !opt("calm")) box.insertAdjacentHTML("beforeend", sparkles());
   }
   function retrigger(id, cls) { const b = document.getElementById(id); if (!b) return; b.classList.remove("hit", "taunt"); void b.offsetWidth; b.classList.add(cls); }
 
@@ -187,12 +195,7 @@
     render(`<div class="hero"><h1>Learn Norwegian.</h1><p>Nine lessons, all open. Take your time, and read the notes.</p></div>${cont}
       <ol class="toc" style="padding:0">${rows}</ol>
       ${ios ? `<div class="tip"><b>Add NORSK to your Home Screen.</b> In Safari, tap the Share button, then Add to Home Screen. It opens like an app.<br><button class="btn ghost small" id="tipx">Got it</button></div>` : ""}
-      <div class="foot">Your progress is saved on this device only.<br><button class="btn ghost small" id="reset">Reset progress</button></div>`);
-    $("#reset").onclick = () => {
-      if (!confirm("Erase all scores, checkmarks and saved mistakes on this device?")) return;
-      store.keys().filter(k => /^(best|boss|done|part|mistakes|tipseen|trial)/.test(k)).forEach(store.del);
-      home();
-    };
+      <div class="foot">Your progress is saved on this device only.</div>`);
     const tx = $("#tipx"); if (tx) tx.onclick = () => { store.set("tipseen", 1); home(); };
   }
   routes.push([/^(lessons)?$/, home, "lessons"]);
@@ -351,15 +354,18 @@
     if (S.kind === "learn") { const pt = S.parts[S.partIdx]; note = `<details><summary>Show the lesson note</summary><div class="inner note">${noteHtml(pt.part.x)}</div></details><div style="height:14px"></div>`; }
     return `${note}${label ? `<div class="q-label">${esc(label)}</div>` : ""}<div class="q-body${no ? " no" : ""}">${esc(body)}</div>`;
   }
-  const canHint = () => ["practice", "review", "mixed", "vocab"].includes(S.kind);
+  // The hint button (not the hints inside Learn, which are part of the teaching) can be switched off in Settings.
+  const canHint = () => !opt("nohints") && ["practice", "review", "mixed", "vocab"].includes(S.kind);
+  const keysHtml = () => opt("nokeys") ? "" : ["æ", "ø", "å"].map(c => `<button class="key" type="button" data-c="${c}">${c}</button>`).join("");
 
   function renderTyped() {
     const q = S.cur;
     const hint = q.h && S.kind === "learn" ? `<div class="hinttxt">Hint: ${esc(q.h)}</div>` : "";
+    const keyRow = keysHtml() + (canHint() && q.h ? `<button class="hintbtn" type="button" id="hintbtn">Show hint</button>` : "");
     qa().innerHTML = `${qHead(q)}${hint}
       <label class="sr" for="in">Your answer</label>
       <input id="in" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" lang="nb">
-      <div class="keys">${["æ", "ø", "å"].map(c => `<button class="key" type="button" data-c="${c}">${c}</button>`).join("")}${canHint() && q.h ? `<button class="hintbtn" type="button" id="hintbtn">Show hint</button>` : ""}</div>
+      ${keyRow ? `<div class="keys">${keyRow}</div>` : ""}
       <div class="actions"><button class="btn" id="go">Check</button></div><div id="out" aria-live="polite"></div>`;
     const input = $("#in");
     $$(".key").forEach(b => { b.onpointerdown = e => e.preventDefault(); b.onclick = () => { if (S.answered) return; input.setRangeText(b.dataset.c, input.selectionStart, input.selectionEnd, "end"); input.focus(); }; });
@@ -407,17 +413,45 @@
         const toks = /^Translate to English/.test(q.q) ? E.toks(q.q.replace(/^Translate to English: /, "")) : ex.b;
         if (toks.length) gloss = `<details><summary>Word by word</summary><div class="inner">${E.glossHtml(toks)}</div></details>`;
       }
-      html = `<div class="fb no"><h3>${boss ? "Tore laughs." : ex.close ? "Almost." : "Not quite."}</h3>${ans}${lines}${why}${gloss}${rereadHtml(ex.topic, q)}</div>`;
+      html = `<div class="fb no"><h3>${boss ? "Tore laughs." : ex.close ? "Almost." : "Not quite."}</h3>${ans}${lines}${why}${gloss}${rereadHtml(ex.topic, q)}<div class="rep"><button class="reportbtn" type="button" id="report">Report this question</button></div></div>`;
     }
     $("#out").innerHTML = html;
     const go = $("#go"); if (go) go.textContent = "Next";
+    const rb = $("#report"); if (rb) rb.onclick = () => sendReport(q, ok, val, rb);
     reveal();
+  }
+
+  // ---------- report a question: no server, so the text is copied (or shared on a phone) and the person sends it ----------
+  let lastReport = "";
+  const getReport = () => lastReport;
+  function reportText(q, ok, val) {
+    const where = S && S.n != null ? `Lesson ${S.n}, ${STAGE_NAME[S.kind] || S.kind}` : (S && (S.label || STAGE_NAME[S.kind])) || "";
+    return ["NORSK question report", where, `Question: ${q.q}`, `My answer: ${String(val).trim()}`,
+      `Marked: ${ok ? "right" : "wrong"}. The app accepts: ${q.a.join(" / ")}`, "What I think is wrong: "].filter(Boolean).join("\n");
+  }
+  function copyText(t) {
+    if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(t);
+    return new Promise((res, rej) => {
+      try { const ta = document.createElement("textarea"); ta.value = t; ta.style.cssText = "position:fixed;top:0;opacity:0"; document.body.appendChild(ta); ta.select(); const ok = document.execCommand("copy"); ta.remove(); ok ? res() : rej(new Error("copy")); } catch (e) { rej(e); }
+    });
+  }
+  function sendReport(q, ok, val, btn) {
+    const text = lastReport = reportText(q, ok, val);
+    const done = msg => { btn.textContent = msg; const go = $("#go"); if (go) go.focus({ preventScroll: true }); };
+    const manual = () => {
+      if (!btn.parentNode.querySelector("textarea")) btn.insertAdjacentHTML("afterend", `<textarea class="rtext" readonly rows="6" aria-label="Report text"></textarea>`);
+      const ta = btn.parentNode.querySelector("textarea"); ta.value = text; ta.focus(); ta.select();
+      btn.textContent = "Copy this text and send it";
+    };
+    const phone = matchMedia("(pointer: coarse)").matches && navigator.share;
+    if (phone) navigator.share({ title: "NORSK question report", text }).then(() => done("Shared. Thank you."), e => { if (e && e.name === "AbortError") return; copyText(text).then(() => done("Copied. Paste it in a message."), manual); });
+    else copyText(text).then(() => done("Copied. Paste it in a message."), manual);
   }
   // After an answer, make sure the top of the feedback is on screen without hiding the Next button above it.
   function reveal() {
     const out = $("#out"); if (!out) return;
     const r = out.getBoundingClientRect(), vh = window.innerHeight;
-    if (r.top > vh * 0.6) window.scrollBy({ top: r.top - vh * 0.42, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    if (r.top > vh * 0.6) window.scrollBy({ top: r.top - vh * 0.42, behavior: opt("calm") || matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   }
 
   function renderMC() {
@@ -441,7 +475,7 @@
     qa().innerHTML = `<div class="q-label">Writing task. This one is not marked.</div><div class="q-body">${esc(q.q)}</div>
       <label class="sr" for="wr">Your writing</label>
       <textarea id="wr" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" lang="nb" placeholder="Write in Norwegian here."></textarea>
-      <div class="keys">${["æ", "ø", "å"].map(c => `<button class="key" type="button" data-c="${c}">${c}</button>`).join("")}</div>
+      ${keysHtml() ? `<div class="keys">${keysHtml()}</div>` : ""}
       <div id="out" aria-live="polite"></div>
       <div class="actions"><button class="btn" id="go">Show model answer</button><button class="btn ghost" id="skip">Skip</button></div>`;
     const ta = $("#wr");
@@ -560,7 +594,7 @@
   window.addEventListener("pageshow", syncTyping);
 
   // ---------- public API for pages.js ----------
-  window.NORSK = { LES, TITLES, BLURBS, ALLQ, HOME, routes, store, best, trialBest, trialOpen, done, partDone, getM, addM, delM, mix, pick, esc, clean, pic, setMood, render, setNav, startSession, noteHtml, allOf, markable, home, lessonPage, started, rereadHtml, STAGE_NAME, route };
+  window.NORSK = { LES, TITLES, BLURBS, ALLQ, HOME, routes, store, best, trialBest, trialOpen, done, partDone, getM, addM, delM, mix, pick, esc, clean, pic, setMood, render, setNav, startSession, noteHtml, allOf, markable, home, lessonPage, started, rereadHtml, STAGE_NAME, route, opt, setOpt, resetProgress, getReport, copyText };
   if (window.__NORSK_TEST) window.__app = { get S() { return S; }, stageRoute, route, trialQueue };
 
   window.addEventListener("hashchange", route);
