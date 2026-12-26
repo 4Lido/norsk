@@ -128,12 +128,14 @@ async function drive(env, label, opts = {}) {
 }
 
 
-// Frøya's Trial helper: get the first `slips` questions wrong, the rest right. onWrong(i, queueLengthBefore) runs right after each wrong answer.
-async function driveSlips(env, slips, onWrong) {
+// Frøya's Trial helper: get the first `slips` questions wrong, the rest right. onStep(i) runs before each answer,
+// onWrong(i, queueLengthBefore) right after each wrong answer.
+async function driveSlips(env, slips, onWrong, onStep) {
   const { w, d } = env; let i = 0;
   if (d.querySelector(".intro")) d.getElementById("go").click();
   while (w.__app.S && w.__app.S.cur && i < 100) {
     const q = w.__app.S.cur, before = w.__app.S.queue.length;
+    if (onStep) onStep(i);
     d.getElementById("in").value = i < slips ? "zzz qqq" : q.a[0];
     d.getElementById("go").click();
     if (i < slips && onWrong) onWrong(i, before);
@@ -263,6 +265,8 @@ async function driveSlips(env, slips, onWrong) {
 
   // ---- Frøya's Trial scenarios (fresh windows, so they do not disturb the run above)
   {
+    // The level above gold is a secret: nothing the player can see before reaching it may mention it.
+    const SECRET = /midnight|perfect|level above/i;
     // locked until the test has a star
     for (const seed of [{}, { best2: "89" }]) {
       const e = await boot("lesson-2-trial", seed);
@@ -276,6 +280,12 @@ async function driveSlips(env, slips, onWrong) {
       const c = e.d.querySelector(".tcard");
       if (!c || !c.classList.contains("new") || !/Not tried yet/.test(text(c))) bad("trial unlock", "90% should open the trial: " + text(e.d.getElementById("page")).slice(-120));
     }
+    for (const tr of [null, "76", "93"]) {
+      const eh = await boot("lesson-3", tr ? { best3: "95", trial3: tr } : { best3: "95" });
+      const c = eh.d.querySelector(".tcard");
+      if (!c) { bad("trial secret", "no card for " + tr); continue; }
+      if (SECRET.test(text(c))) bad("trial secret", `lesson card (${tr || "new"}) mentions the secret: ${text(c)}`);
+    }
     // scoring tiers, highest score, strict rules
     const e = await boot("lesson-3-trial", { best3: "95" });
     const plan = [[5, "ice", 88, "Close."], [4, "gold", 90, "Gold."], [1, "gold", 98, "Gold."], [0, "night", 100, "Perfect."], [6, "ice", 85, "Close."]];
@@ -283,16 +293,22 @@ async function driveSlips(env, slips, onWrong) {
     for (const [slips, tier, pct, head] of plan) {
       await go(e, "lesson-3-trial");
       if (!e.d.querySelector(".trial-intro")) bad("trial run", "no intro on a fresh start");
+      else if (SECRET.test(text(e.d.querySelector(".trial-intro")))) bad("trial secret", "intro mentions the secret: " + text(e.d.querySelector(".trial-intro")));
       let pill = null;
       await driveSlips(e, slips, (i, before) => {
         const S = e.w.__app.S, perf = e.d.getElementById("perf");
         if (S.queue.length !== before - 1) bad("trial run", "wrong answer was re-queued (no second tries)");
         if (e.d.getElementById("hintbtn")) bad("trial run", "hint button in the trial");
         if (i === slips - 1) pill = { cls: perf.className, txt: text(perf) };
+      }, i => {
+        const t = text(e.d.getElementById("perf"));
+        if (SECRET.test(t)) bad("trial secret", "line under the bar mentions the secret: " + t);
+        if (i === 0 && t) bad("trial secret", "line under the bar should be empty before the first slip: " + t);
       });
       if (slips === 4 && !(pill && /gold/.test(pill.cls) && /4 slips/.test(pill.txt))) bad("trial run", "4 slips should still be gold: " + JSON.stringify(pill));
       if (slips === 5 && !(pill && /out/.test(pill.cls) && /out of reach/.test(pill.txt))) bad("trial run", "5 slips should be out of reach: " + JSON.stringify(pill));
       const m = e.d.querySelector(".medal");
+      if (m && tier !== "night" && SECRET.test(text(m))) bad("trial secret", `${slips} slips: result card mentions the secret: ` + text(m));
       if (!m || !m.classList.contains(tier)) bad("trial run", `${slips} slips: expected ${tier}, got ${m && m.className}`);
       if (m && (!new RegExp(pct + "%").test(text(m.querySelector(".mscore"))) || !m.querySelector("h1").textContent.startsWith(head))) bad("trial run", `${slips} slips: ${text(m.querySelector(".mscore"))} ${text(m.querySelector("h1"))}`);
       best = Math.max(best, pct);
@@ -303,7 +319,7 @@ async function driveSlips(env, slips, onWrong) {
       if ((slips === 5 || slips === 1 || slips === 6) && /outline on the lesson page/.test(txt)) bad("trial run", `${slips} slips: outline line should not show`);
       if (slips === 6 && /New best/.test(txt)) bad("trial run", "'New best' shown for a worse run");
       if (slips === 1 && !/New best/.test(txt)) bad("trial run", "'New best' missing at 98 after 90");
-      if (slips === 1 && !/1 slip from perfect/.test(txt)) bad("trial run", "no '1 slip from perfect' line");
+      if (slips === 1 && !/1 slip\./.test(txt)) bad("trial run", "no '1 slip.' line on the gold result");
       if (e.d.querySelector(".prog:not(.off)")) bad("trial run", "progress row still visible on the result");
       if (slips === 0) { const mist = JSON.parse(e.ls.getItem("mistakes") || "[]"); if (!mist.length) bad("trial run", "trial misses not saved to Review"); }
       if (m && /Gold\.|Perfect\./.test(m.querySelector("h1").textContent) && m.querySelector(".tw") === null) bad("trial run", "no glints on a gold or midnight card");

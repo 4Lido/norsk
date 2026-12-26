@@ -296,8 +296,7 @@ table.tbl{border-collapse:collapse;width:100%;font:400 16px/1.45 var(--serif)}
 
 /* ---------- Frøya's Trial: ice (unlocked), gold (90%+), midnight (100%) ---------- */
 .off{display:none!important}
-.perf{margin:-12px 0 20px;text-align:right;font-size:14px;color:var(--mute)}
-.perf.clean{color:#d6ddff;text-shadow:0 0 12px rgba(120,140,255,.6)}
+.perf{margin:-12px 0 20px;min-height:22px;text-align:right;font-size:14px;color:var(--mute)}
 .perf.gold{color:#e8c15a}
 
 .trial-intro .talk{display:flex;align-items:flex-end;gap:16px;margin:8px 0 24px}

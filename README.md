@@ -6,7 +6,7 @@ A Norwegian (Bokmål) course that works like a class. Short notes that explain t
 
 - **Lessons 0 to 8**, all open. Each has four stages: Learn together (notes in parts, each followed by questions), Practice, Challenge (with unmarked writing tasks) and a Test (90% or more earns a ★).
 - **Play mode** per lesson: a boss fight against Tore the Troll (3 hearts) and word tiles.
-- **Frøya’s Trial**: a hidden extra stage that opens on a lesson’s page once its test has a ★. 40 typed questions (about 70% from that lesson, 30% from earlier ones, harder ones more likely), no hints, no multiple choice, one try each. The highest score is kept. 90% or more gives the lesson button a shimmering gold outline, and a perfect run gives it a midnight outline with sparkles. Misses go to Review. The numbers are `TRIAL_LEN` and `TRIAL_OWN` at the top of `app.js`.
+- **Frøya’s Trial**: a hidden extra stage that opens on a lesson’s page once its test has a ★. 40 typed questions (about 70% from that lesson, 30% from earlier ones, harder ones more likely), no hints, no multiple choice, one try each. The highest score is kept. 90% or more gives the lesson button a shimmering gold outline. Misses go to Review. The numbers are `TRIAL_LEN` and `TRIAL_OWN` at the top of `app.js`.
 - **Review**: your saved mistakes, a mixed review of all lessons, a vocabulary quiz and a match game.
 - **Vocabulary**: every word, grouped by lesson, searchable, with noun forms.
 - **Grammar**: quick tables plus every lesson note in one place.

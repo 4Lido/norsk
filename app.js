@@ -98,7 +98,7 @@
     const tb = trialBest(n), tier = trialTier(tb);
     const line = !tb ? `You earned the ★, so here is the hard version. ${TRIAL_LEN} typed questions, no hints, one try each.`
       : tier === "night" ? "Perfect. Not one slip."
-      : tier === "gold" ? "Gold. Perfect is one level above this."
+      : tier === "gold" ? "Gold."
       : "Gold starts at 90%. Try again.";
     return `<a class="tcard ${tb ? tier : "new"}" href="#lesson-${n}-trial">${tier === "night" ? twinkles(7) : ""}<span class="ico">${pic("cat", "idle", 48)}</span><span class="tbody"><b>Frøya’s Trial</b><span>${line}</span></span><span class="hs">${tb ? `<small>Highest score</small><strong>${tb}%</strong>` : `<small>Not tried yet</small>`}</span></a>`;
   }
@@ -290,12 +290,13 @@
     if (S.kind === "boss") { fill.style.width = Math.max(0, (1 - S.cleared / S.total)) * 100 + "%"; $("#hearts").textContent = "❤️".repeat(Math.max(S.hearts, 0)) + "🖤".repeat(Math.max(3 - S.hearts, 0)); }
     else { fill.style.width = S.cleared / S.total * 100 + "%"; cnt.textContent = `${S.cleared} / ${S.total}`; if (S.kind === "trial") updatePerf(); }
   }
-  // Trial only: a live reminder of whether the run is still perfect, and whether gold is still in reach.
+  // Trial only: counts slips and says whether gold is still in reach. Blank until the first slip, and it never
+  // mentions anything above gold (that one is a secret to discover).
   function updatePerf() {
     const el = $("#perf"); if (!el) return;
     const slips = S.wrong.size, ok = slips <= goldSlips(S.total);
-    el.className = "perf " + (slips === 0 ? "clean" : ok ? "gold" : "out");
-    el.textContent = slips === 0 ? "Perfect so far" : ok ? `${slips} ${slips === 1 ? "slip" : "slips"}. Gold is still in reach.` : `${slips} slips. Gold is out of reach, but keep going.`;
+    el.className = "perf " + (slips === 0 ? "" : ok ? "gold" : "out");
+    el.textContent = slips === 0 ? "" : ok ? `${slips} ${slips === 1 ? "slip" : "slips"}. Gold is still in reach.` : `${slips} slips. Gold is out of reach, but keep going.`;
   }
   // Trial only: Frøya introduces herself and the rules before the first question.
   function trialIntro() {
@@ -307,7 +308,7 @@
         <li><b>${S.total} questions.</b> ${S.n > 0 ? "Most are from this lesson, and some come from earlier ones." : "All of them are from this lesson."}</li>
         <li><b>You type every answer.</b> No hints, no multiple choice.</li>
         <li><b>One try each.</b> A wrong answer is explained, then we move on.</li>
-        <li><b>90% or more is gold.</b> Every answer right is midnight.</li>
+        <li><b>90% or more is gold.</b> Your best score is kept.</li>
       </ul>
       <div class="actions"><button class="btn" id="go">Begin</button></div></div>`;
     $("#go").onclick = () => { prog.classList.remove("off"); if (pf) pf.classList.remove("off"); next(); };
@@ -517,7 +518,7 @@
       if (isBest) store.set("trial" + S.n, pct);
       const head = perfect ? "Perfect." : pct >= 90 ? "Gold." : pct >= 70 ? "Close." : "Not yet.";
       const line = perfect ? "Not one slip, no hints, no second tries. Frøya has nothing left to correct."
-        : pct >= 90 ? `${slips} ${slips === 1 ? "slip" : "slips"} from perfect. Midnight is next.`
+        : pct >= 90 ? `${slips} ${slips === 1 ? "slip" : "slips"}.`
         : pct >= 70 ? "Gold starts at 90%. Read what you missed below, then try again."
         : "This one is hard on purpose. Read what you missed below. It is in your Review list too.";
       const reward = isBest && tier !== "ice" && trialTier(prev) !== tier ? `Your outline on the lesson page is now ${tier === "night" ? "midnight" : "gold"}.` : "";
