@@ -1,0 +1,183 @@
+/* Frøya's secret fight. Loaded after style.css. Every animated thing rests in its final look and the keyframes start
+   from "hidden", so Calm mode (animations off in Settings) just shows the end state. */
+
+/* ---------- the ??? row in Settings ---------- */
+.sw-x .track::after{transition:transform .18s,background .18s}
+.sw-x[disabled]{opacity:.38;cursor:not-allowed}
+.sw-x[disabled]:hover{background:none}
+.sw-x.holding{pointer-events:none}
+.sw-x.slam,.sw-x.slam .track,.sw-x.slam .track::after{transition:none}
+.sw-x.slam .track{animation:fa-slamtrack .6s ease-out}
+.sw-x.slam .track::after{animation:fa-slamknob .34s cubic-bezier(.5,0,.9,.35)}
+@keyframes fa-slamknob{0%{transform:translateX(20px)}58%{transform:translateX(-6px)}78%{transform:translateX(2px)}100%{transform:translateX(0)}}
+@keyframes fa-slamtrack{0%{background:var(--fjord)}30%{background:#b0303f}100%{background:var(--line2)}}
+.thud{animation:fa-thud .5s linear}
+@keyframes fa-thud{0%{transform:none}8%{transform:translate(0,8px)}20%{transform:translate(-6px,-3px)}34%{transform:translate(5px,3px)}48%{transform:translate(-4px,-1px)}62%{transform:translate(3px,1px)}80%{transform:translate(-1px,0)}100%{transform:none}}
+
+/* ---------- the cinematic layer ---------- */
+html.fa-lock,html.fa-lock body{overflow:hidden}
+#fx{position:fixed;inset:0;z-index:9000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0);
+  touch-action:none;overscroll-behavior:none;-webkit-user-select:none;user-select:none;transition:background-color 1.1s ease}
+#fx.black{background:#000}
+#fx.white{background:#fff;transition-duration:1.6s;transition-timing-function:cubic-bezier(.5,0,.9,.6)}
+#fx.cut{transition:none}
+#fx.slow{transition-duration:1.4s}
+.fx-line{position:relative;max-width:min(86vw,640px);text-align:center;font-family:var(--serif);color:#fff;opacity:0;transition:opacity 1.1s ease}
+.fx-line.on{opacity:1}
+.fx-line.l1{font-weight:300;font-size:clamp(26px,7.4vw,42px);line-height:1.3;letter-spacing:.012em}
+.fx-line.l2{font-weight:800;font-size:clamp(70px,24vw,160px);line-height:1;letter-spacing:-.025em;transition:none}
+.fx-line.l2.slam{animation:fa-fool .5s cubic-bezier(.2,.9,.3,1)}
+@keyframes fa-fool{0%{transform:scale(1.35);opacity:0}12%{opacity:1}30%{transform:translate(-9px,3px) scale(1.04)}48%{transform:translate(7px,-2px) scale(1.01)}66%{transform:translate(-3px,1px)}100%{transform:none}}
+.gl{display:block;white-space:pre-wrap}
+.gl.r,.gl.c{position:absolute;inset:0;opacity:0;mix-blend-mode:screen;pointer-events:none}
+.gl.r{color:#ff2a55}
+.gl.c{color:#22f0ff}
+.fx-bar{position:absolute;left:0;right:0;background:#fff;opacity:0;pointer-events:none}
+
+/* ---------- the arena: white controls on the usual dark page ---------- */
+html.fa-void,html.fa-void body{background:#fff}
+html.fa-drain,html.fa-drain body{transition:background-color 1.5s ease}
+body.froya .top,body.froya .tabbar{display:none}
+body.froya main.wrap{padding-top:18px;padding-bottom:56px}
+
+.fa{--w:#fff;--w2:rgba(255,255,255,.62);--w3:rgba(255,255,255,.15);--ink:#101114;
+  max-width:560px;margin:0 auto;color:var(--w);position:relative}
+.fa *{-webkit-tap-highlight-color:transparent}
+.fa-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.fa-hearts{display:flex;gap:6px}
+.fa-heart{position:relative;display:block;width:30px;height:30px}
+.fa-heart>span{position:absolute;inset:0}
+.fa-heart svg{display:block;width:100%;height:100%}
+.fa-heart .hh svg{fill:var(--w);filter:drop-shadow(0 0 5px rgba(255,255,255,.45))}
+.fa-heart .hh.l{clip-path:inset(0 50% 0 0)}
+.fa-heart .hh.r{clip-path:inset(0 0 0 50%)}
+.fa-heart .ho{opacity:0}
+.fa-heart .ho svg{fill:none;stroke:rgba(255,255,255,.34);stroke-width:1.3}
+.fa-heart.lost .hh{opacity:0}
+.fa-heart.lost .ho{opacity:1}
+.fa-heart.lost .hh.l{animation:fa-hl .75s cubic-bezier(.5,0,.9,.5)}
+.fa-heart.lost .hh.r{animation:fa-hr .75s cubic-bezier(.5,0,.9,.5)}
+@keyframes fa-hl{0%{opacity:1;transform:none}25%{transform:translate(-1px,0) rotate(-6deg)}100%{opacity:0;transform:translate(-9px,22px) rotate(-38deg)}}
+@keyframes fa-hr{0%{opacity:1;transform:none}25%{transform:translate(1px,0) rotate(6deg)}100%{opacity:0;transform:translate(9px,26px) rotate(42deg)}}
+.fa-meta{display:flex;align-items:center;gap:12px}
+.fa-count{font:600 16px/1 var(--ui);font-variant-numeric:tabular-nums;color:var(--w)}
+.fa-count small{color:var(--w2);font-weight:500}
+.fa-mute{display:grid;place-items:center;width:38px;height:38px;margin-right:-6px;border:0;border-radius:10px;background:none;color:var(--w2);cursor:pointer}
+.fa-mute:hover{color:var(--w);background:var(--w3)}
+.fa-mute svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.fa-mute .off{display:none}
+.fa-mute.muted .on{display:none}
+.fa-mute.muted .off{display:inline}
+.fa-ticks{display:flex;gap:2px;margin-top:14px}
+.fa-ticks i{flex:1;height:9px;border-radius:2px;background:var(--w3);transition:background-color .2s,box-shadow .2s}
+.fa-ticks i.on{background:var(--w);box-shadow:0 0 8px rgba(255,255,255,.5)}
+
+.fa-stage{margin-top:18px}
+.fa-boss{display:flex;justify-content:center}
+.fa-boss img{display:block;height:84px;width:auto;image-rendering:pixelated;transition:height .6s ease}
+.fa.intro .fa-stage{margin-top:max(13vh,48px)}
+.fa.intro .fa-boss img{height:192px}
+.fa-boss.glitchy img{animation:fa-idle 6.5s steps(1) infinite}
+@keyframes fa-idle{0%,93%,100%{transform:none;filter:none}94%{transform:translateX(-5px);filter:drop-shadow(-4px 0 0 rgba(255,0,90,.85)) drop-shadow(4px 0 0 rgba(0,220,255,.85))}96%{transform:translateX(4px);filter:drop-shadow(3px 0 0 rgba(255,0,90,.85)) drop-shadow(-3px 0 0 rgba(0,220,255,.85))}98%{transform:none;filter:none}}
+.fa-say{min-height:2.7em;margin:14px auto 0;max-width:30em;text-align:center;font:italic 400 21px/1.4 var(--serif);color:var(--w)}
+/* in the fight she stands to the left and her words sit beside her, which keeps the clock and the box high on a phone */
+.fa.fight .fa-stage{display:flex;align-items:center;gap:16px;margin-top:16px;animation:fa-pop .44s cubic-bezier(.2,1.5,.4,1) backwards}
+.fa.fight .fa-boss{flex:none}
+.fa.fight .fa-say{flex:1;margin:0;min-height:0;max-width:none;text-align:left;font-size:22px}
+@media (min-width:600px){.fa.fight .fa-boss img{height:116px}.fa.fight .fa-say{font-size:25px}}
+.fa-say small{display:block;font:400 14px var(--ui);font-style:normal;color:var(--w2)}
+
+/* before the first question only Frøya and one button are on screen */
+.fa.intro .fa-top,.fa.intro .fa-ticks,.fa.intro .fa-fight{display:none}
+.fa.fight .fa-start{display:none}
+.fa-start{display:flex;justify-content:center;margin-top:26px}
+.fa-start .fa-btn{min-height:54px;padding:12px 44px;font-size:18px}
+.fa-start[hidden]{display:none}
+.fa.fight .fa-top,.fa.fight .fa-ticks,.fa.fight .fa-fight{animation:fa-pop .44s cubic-bezier(.2,1.5,.4,1) backwards;animation-delay:var(--d,0s)}
+.fa.fight .fa-ticks{--d:.08s}
+.fa.fight .fa-fight{--d:.18s}
+.fa.fight .fa-fight .fa-qwrap{animation:fa-pop .44s cubic-bezier(.2,1.5,.4,1) backwards;animation-delay:.26s}
+.fa.fight .fa-fight .fa-in{animation:fa-pop .5s cubic-bezier(.2,1.6,.4,1) backwards;animation-delay:.36s}
+.fa.fight .fa-fight .keys,.fa.fight .fa-fight .actions{animation:fa-pop .44s cubic-bezier(.2,1.5,.4,1) backwards;animation-delay:.46s}
+@keyframes fa-pop{from{opacity:0;transform:translateY(14px) scale(.88)}}
+.fa-btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:10px 30px;border:0;border-radius:10px;background:var(--w);color:var(--ink);font:700 17px var(--ui);cursor:pointer;
+  box-shadow:0 0 0 1px #fff,0 0 22px rgba(255,255,255,.22);transition:transform .1s,background-color .15s}
+.fa-btn:hover{background:#e6e9f0}
+.fa-btn:active{transform:scale(.96)}
+.fa-btn.ghost{background:transparent;color:var(--w);box-shadow:inset 0 0 0 1px rgba(255,255,255,.5)}
+
+/* the clock */
+.fa-fight{margin-top:16px}
+.fa-clock{display:flex;align-items:center;gap:12px}
+.fa-time{flex:1;height:8px;border-radius:99px;background:var(--w3)}
+.fa-time i{display:block;height:100%;border-radius:99px;background:var(--w);transform-origin:left center;box-shadow:0 0 14px rgba(255,255,255,.6)}
+.fa-time i.refill{transition:transform .4s ease-out}
+.fa-time.low i{animation:fa-low .5s ease-in-out infinite alternate}
+@keyframes fa-low{from{opacity:1;box-shadow:0 0 14px rgba(255,255,255,.6)}to{opacity:.55;box-shadow:0 0 24px rgba(255,255,255,.95)}}
+.fa-sec{min-width:2.1em;height:22px;line-height:22px;text-align:right;font:600 15px/22px var(--ui);font-variant-numeric:tabular-nums;color:var(--w2)}
+.fa-time.low+.fa-sec{color:var(--w)}
+
+.fa-qwrap{margin-top:16px}
+.fa-qlabel{font-size:14.5px;color:var(--w2)}
+.fa-qbody{margin-top:3px;font:600 24px/1.35 var(--serif);color:var(--w)}
+.fa input[type=text]{margin-top:14px;background:#fff;color:var(--ink);caret-color:var(--ink);border:0;border-radius:10px;padding:13px 14px;font-size:18px;
+  box-shadow:0 0 0 1px #fff,0 0 26px rgba(255,255,255,.2)}
+.fa input[type=text]::placeholder{color:#8a90a0}
+.fa input[type=text]:focus{outline:none;box-shadow:0 0 0 2px #fff,0 0 30px rgba(255,255,255,.4)}
+.fa .keys{margin-top:10px}
+.fa .key{background:#fff;color:var(--ink);border:0;box-shadow:0 0 0 1px #fff}
+.fa .key:hover{background:#e6e9f0}
+.fa .actions{margin-top:14px}
+
+/* what Frøya says about your mistake */
+.fa-fb{margin-top:18px;padding:14px 16px;border:1px solid rgba(255,255,255,.55);border-radius:10px;background:rgba(255,255,255,.05);animation:pg .2s ease-out}
+.fa-fb h3{font:600 20px/1.3 var(--serif);color:var(--w);margin-bottom:6px}
+.fa-fb p{margin:0 0 .6em}
+.fa-fb .diff em{color:var(--w2)}
+.fa-fb .diff .x{color:var(--w2);text-decoration-color:#fff}
+.fa-fb .diff .y{color:var(--w);border-bottom-color:#fff}
+.fa-fb .why{color:var(--w)}
+.fa-fb details{margin-top:6px;color:var(--w2)}
+.fa-fb summary{cursor:pointer;color:var(--w2)}
+
+/* hits, shakes, cracks */
+.fa-shake1{animation:fa-s1 .38s linear}
+.fa-shake2{animation:fa-s2 .5s linear}
+.fa-shake3{animation:fa-s3 1s linear}
+@keyframes fa-s1{0%{transform:none}15%{transform:translate(-6px,2px)}35%{transform:translate(5px,-3px)}55%{transform:translate(-3px,2px)}80%{transform:translate(2px,0)}100%{transform:none}}
+@keyframes fa-s2{0%{transform:none}10%{transform:translate(-9px,3px) rotate(-.3deg)}25%{transform:translate(8px,-4px) rotate(.3deg)}40%{transform:translate(-6px,3px)}60%{transform:translate(4px,-2px)}80%{transform:translate(-2px,1px)}100%{transform:none}}
+@keyframes fa-s3{0%{transform:none}6%{transform:translate(-16px,6px) rotate(-.7deg)}13%{transform:translate(15px,-8px) rotate(.7deg)}20%{transform:translate(-13px,7px) rotate(-.5deg)}28%{transform:translate(12px,-5px) rotate(.5deg)}38%{transform:translate(-9px,5px)}50%{transform:translate(7px,-3px)}64%{transform:translate(-5px,2px)}80%{transform:translate(3px,-1px)}100%{transform:none}}
+.fa-cracks{position:fixed;inset:0;width:100%;height:100%;z-index:8000;pointer-events:none}
+.fa-cracks path{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.fa-cracks .sh path{stroke:rgba(0,0,0,.7)}
+.fa-cracks .hi path{stroke:rgba(255,255,255,.93);filter:drop-shadow(0 0 1.5px rgba(255,255,255,.55))}
+.fa-cracks .hi path.branch,.fa-cracks .hi path.ring{stroke:rgba(255,255,255,.7)}
+.fa-cracks path{stroke-dasharray:1;stroke-dashoffset:0;animation:fa-draw .34s cubic-bezier(.15,.7,.2,1) backwards;animation-delay:var(--d,0s)}
+.fa-cracks .chip{fill:rgba(255,255,255,.1);stroke:rgba(255,255,255,.5);stroke-width:.6;stroke-dasharray:none;animation:none}
+.fa-cracks .core{fill:#fff;stroke:none;stroke-dasharray:none;animation:none;filter:drop-shadow(0 0 4px #fff)}
+@keyframes fa-draw{from{stroke-dashoffset:1}}
+.fa-flash{position:fixed;inset:0;z-index:8500;pointer-events:none;opacity:0;animation:fa-flash .32s ease-out}
+@keyframes fa-flash{0%{opacity:.95}100%{opacity:0}}
+.fa-flash.big{animation-duration:.6s}
+.fa-boss.hit img{animation:hit .45s}
+
+/* the ending */
+.fa-win{max-width:560px;margin:0 auto;text-align:center}
+.fa-win .fa-boss{margin-top:max(7vh,28px)}
+.fa-win .fa-boss img{height:144px}
+.fa-win .fa-say{color:var(--text);min-height:2.7em}
+.fa-card{margin:18px 0 0;padding:20px 18px;border:2px solid transparent;border-radius:18px;text-align:center;
+  background:linear-gradient(var(--s1),var(--s1)) padding-box,linear-gradient(135deg,#fff,#7c8ca9 45%,#fff) border-box;animation:fa-pop .5s cubic-bezier(.2,1.4,.4,1) backwards}
+.fa-card h1{font-size:30px}
+.fa-card p{margin:8px 0 0;color:var(--mute)}
+.fa-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:18px 0 4px}
+.fa-stats div{padding:10px 4px;border-radius:10px;background:var(--s2)}
+.fa-stats b{display:block;font:600 28px/1.1 var(--serif);color:var(--text);font-variant-numeric:tabular-nums}
+.fa-stats span{font-size:13px;color:var(--mute)}
+.fa-win .actions{justify-content:center}
+.fa-win .sp{position:absolute}
+
+@media (max-width:560px){
+  .fa-qbody{font-size:22px}
+  .fa-say{font-size:18px}
+}

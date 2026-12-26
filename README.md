@@ -14,6 +14,7 @@ A Norwegian (Bokmål) course that works like a class. Short notes that explain t
 - **Settings** (the gear in the header): turn the hint button in Practice off, hide the æ ø å buttons, turn animations off, copy the last question report, and Reset progress (red, at the bottom, two clicks).
 - **Report this question**: under a wrong answer, one tap copies the question, the answer given and what the app accepts (or opens the share sheet on a phone) so it can be pasted into a message. There is no server, nothing is sent automatically.
 - Works offline and can be added to the iPhone Home Screen.
+- A secret extra that is not mentioned anywhere in the app. How it works is in the comment at the top of `froya.js`.
 
 ## How it is built
 
@@ -29,10 +30,11 @@ Plain files, no build step. Open `index.html` (or serve the folder) and it runs.
 | `extras.js` | extra multiple-choice and writing items for lessons 0 to 3 |
 | `app.js` | home, lesson pages, question sessions, boss fight, tiles, Frøya’s Trial |
 | `pages.js` | review, vocabulary, match game, grammar, settings |
+| `froya.js`, `froya.css` | the secret extra (loaded last; it adds one row to Settings) |
 | `style.css`, `fonts/` | the look (page background is `#101114`) |
 | `sw.js`, `manifest.webmanifest`, icons | offline use and install |
 
-Progress is stored in `localStorage` under `best{n}`, `boss{n}`, `done{n}-{stage}`, `part{n}-{p}`, `trial{n}` (best Trial score) and `mistakes`. Settings are stored as `opt-calm`, `opt-nokeys` and `opt-nohints` (present = turned off, absent = default). Reset progress deletes only the progress keys, never the `opt-` ones.
+Progress is stored in `localStorage` under `best{n}`, `boss{n}`, `done{n}-{stage}`, `part{n}-{p}`, `trial{n}` (best Trial score) and `mistakes`. Settings are stored as `opt-calm`, `opt-nokeys` and `opt-nohints` (present = turned off, absent = default). Reset progress deletes only the progress keys, never the `opt-` ones. The secret extra keeps `bossfroya`, `bossfroya-run`, `bosslock` and `bossslam` (they start with `boss`, so Reset progress erases them) and one setting, `opt-nosound`.
 
 ## Adding or changing a lesson
 
@@ -48,6 +50,7 @@ Only one answer should be right. A "Fix the sentence" question that needs a miss
 node tools/validate.js     # structure, duplicate prompts, vocabulary coverage, word order
 node tools/fuzz.js         # throws wrong answers at the explainer
 npm i jsdom && node tools/sim.js   # plays every stage of every lesson in a fake browser
+ONLY=froya node tools/sim.js       # just the tests for the secret extra (about 5 seconds, they live in tools/froya-tests.js)
 ```
 
 ## Going back

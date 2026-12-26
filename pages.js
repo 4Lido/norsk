@@ -234,7 +234,8 @@
     { k: "calm", on: () => !N.opt("calm"), name: "Animations", text: "Sparkles, shaking, glowing and page fades. Turn them off if you want everything still." }
   ];
   function settingsPage() {
-    const rows = SWITCHES.map(x => `<li><button type="button" class="sw" role="switch" aria-checked="${x.on()}" data-k="${x.k}"><b>${esc(x.name)}</b><small>${esc(x.text)}</small><span class="track" aria-hidden="true"></span></button></li>`).join("");
+    const rows = SWITCHES.map(x => `<li><button type="button" class="sw" role="switch" aria-checked="${x.on()}" data-k="${x.k}"><b>${esc(x.name)}</b><small>${esc(x.text)}</small><span class="track" aria-hidden="true"></span></button></li>`).join("")
+      + (N.froya ? N.froya.rowHtml() : "");                    // the last row is the secret one, see froya.js
     render(`<div class="page-h"><h1>Settings</h1><p>Saved on this device only.</p></div>
       <ul class="sets">${rows}</ul>
       <section class="set-h"><h2>Report a wrong answer</h2>
@@ -243,7 +244,8 @@
       <section class="danger" id="danger"><h2>Reset progress</h2>
         <p>Erases every score, checkmark, boss win, Trial result and saved mistake on this device. Your settings stay.</p>
         <div class="actions"><button type="button" class="btn red small" id="reset1">Reset progress</button></div></section>`);
-    $$(".sw").forEach(b => b.onclick = () => {
+    if (N.froya) N.froya.bindRow();
+    $$(".sw:not(.sw-x)").forEach(b => b.onclick = () => {
       const x = SWITCHES.find(y => y.k === b.dataset.k), on = b.getAttribute("aria-checked") !== "true";
       N.setOpt(x.k, !on);                         // the switch shows the feature, the stored option is the opposite
       b.setAttribute("aria-checked", String(on));
@@ -259,6 +261,7 @@
       $("#reset-no").onclick = settingsPage;
       $("#reset-yes").onclick = () => {
         N.resetProgress();
+        if (N.froya) N.froya.refreshRow();
         box.innerHTML = `<h2>Progress erased</h2><p>Everything is back to the start. Your settings were kept.</p><div class="actions"><a class="btn small" href="#">Go to the lessons</a></div>`;
       };
     };

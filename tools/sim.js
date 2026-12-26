@@ -14,12 +14,12 @@ const problems = [], notes = [];
 const bad = (where, msg) => { problems.push(`${where}: ${msg}`); };
 const BADTEXT = /undefined|NaN|\[object|\bnull\b/;
 
-async function boot(hash = "", seed = {}) {
+async function boot(hash = "", seed = {}, search = "") {
   const errors = [];
   const vc = new VirtualConsole();
   vc.on("jsdomError", e => errors.push("jsdomError: " + (e.detail && e.detail.stack || e.message)));
   vc.on("error", (...a) => errors.push("console.error: " + a.join(" ")));
-  const dom = new JSDOM(bare, { url: "http://localhost/" + (hash ? "#" + hash : ""), runScripts: "outside-only", pretendToBeVisual: true, virtualConsole: vc });
+  const dom = new JSDOM(bare, { url: "http://localhost/" + search + (hash ? "#" + hash : ""), runScripts: "outside-only", pretendToBeVisual: true, virtualConsole: vc });
   const w = dom.window;
   await new Promise(r => w.document.readyState === "complete" ? r() : w.addEventListener("load", r));
   w.scrollTo = () => { }; w.Element.prototype.scrollIntoView = () => { };
@@ -162,6 +162,16 @@ async function driveSlips(env, slips, onWrong, onStep) {
   if (nLessons !== 9) bad("boot", "expected 9 lessons, got " + nLessons);
   global.__NAMES = w0.NAMES;
   if (env.errors.length) bad("boot", env.errors.join(" | "));
+  const report = () => {
+    if (env.errors.length) bad("run", env.errors.slice(0, 5).join(" | "));
+    console.log(notes.slice(0, 12).join("\n"));
+    console.log(`\n${((Date.now() - t0) / 1000).toFixed(1)}s`);
+    if (problems.length) { console.log(`\n${problems.length} PROBLEMS`); problems.slice(0, 60).forEach(p => console.log(" - " + p)); process.exit(1); }
+    console.log("\nNo problems found.");
+    process.exit(0);
+  };
+  // Frøya's secret fight only (about 15 seconds):  ONLY=froya node tools/sim.js
+  if (process.env.ONLY === "froya") { await require("./froya-tests")({ boot, go, tick, text, bad, drive }); report(); }
 
   // ---- home
   let t = text(env.d.getElementById("page"));
@@ -490,7 +500,7 @@ async function driveSlips(env, slips, onWrong, onStep) {
     if (!/^Settings/.test(text(e.d.querySelector("#page h1")))) bad("settings", "page did not open");
     if (!gear.hasAttribute("aria-current")) bad("settings", "gear not marked as the current page");
     const sw = k => e.d.querySelector(`.sw[data-k="${k}"]`);
-    if (e.d.querySelectorAll(".sw").length !== 3) bad("settings", "expected 3 switches");
+    if (e.d.querySelectorAll(".sw:not(.sw-x)").length !== 3) bad("settings", "expected 3 switches");
     for (const k of ["nohints", "nokeys", "calm"]) {
       if (sw(k).getAttribute("aria-checked") !== "true") bad("settings", k + " switch should start on");
       sw(k).click();
@@ -590,6 +600,9 @@ async function driveSlips(env, slips, onWrong, onStep) {
     if (!ta || !/NORSK question report/.test(ta.value)) bad("report", "no fallback text box when copying is not possible");
   }
 
+  // ---- Frøya's secret fight
+  await require("./froya-tests")({ boot, go, tick, text, bad, drive });
+
   // ---- reset, fresh storage compat: old keys only
   await resetViaSettings(env);
   await go(env, "");
@@ -609,10 +622,5 @@ async function driveSlips(env, slips, onWrong, onStep) {
   const css = fs.readFileSync(path.join(root, "style.css"), "utf8");
   if (!/--bg:#101114/.test(css) || !/body\{[^}]*background:var\(--bg\)/.test(css)) bad("css", "page background changed");
 
-  if (env.errors.length) bad("run", env.errors.slice(0, 5).join(" | "));
-  console.log(notes.slice(0, 12).join("\n"));
-  console.log(`\n${((Date.now() - t0) / 1000).toFixed(1)}s`);
-  if (problems.length) { console.log(`\n${problems.length} PROBLEMS`); problems.slice(0, 60).forEach(p => console.log(" - " + p)); process.exit(1); }
-  console.log("\nNo problems found.");
-  process.exit(0);
+  report();
 })().catch(e => { console.error("sim crashed:", e); process.exit(2); });

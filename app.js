@@ -528,6 +528,7 @@
   const missedList = list => list.length ? `<h2 class="sec">To review</h2><ul class="missed">${list.map(q => `<li><small>${esc(q.q)}</small><b>${esc(q.a[0] || (q.o && q.o[0]) || "")}</b></li>`).join("")}</ul>` : "";
   function finish() {
     const k = S.kind;
+    document.dispatchEvent(new CustomEvent("norsk:finish", { detail: { kind: k } }));        // froya.js listens: finishing anything ends her cool-down
     S.cur = null;
     setMood("cat", "happy", false, S.kind === "boss" ? CATBIG : undefined);
     if (S.n != null && !["review", "mixed", "vocab", "trial"].includes(k)) {

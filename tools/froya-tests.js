@@ -1,0 +1,323 @@
+// Frøya's secret fight: who may open it, the lock during the cinematic, hearts, clock, cracks, losing, winning,
+// leaving in the middle, reloading in the middle, Reset progress, and the pool of questions.
+// Called from sim.js (or alone: ONLY=froya node tools/sim.js).
+const BAD = /undefined|NaN|\[object|\bnull\b/;
+
+module.exports = async function froyaTests({ boot, go, tick, text, bad, drive }) {
+  const FA = e => e.w.NORSK.froya, U = e => FA(e)._;
+  const $ = (e, s) => e.d.querySelector(s), id = (e, s) => e.d.getElementById(s), row = e => id(e, "froya-sw");
+  const until = async (e, fn, ms = 2500) => { for (let t = 0; t < ms; t += 10) { if (fn()) return true; await tick(e.w, 10); } return !!fn(); };
+  const toIntro = async e => {
+    FA(e).CFG.fast = true; row(e).click();
+    return until(e, () => { const s = id(e, "fa-start"), r = U(e).run; return !!(s && !s.hidden && r && !r.locked); });
+  };
+  const fight = async e => { await toIntro(e); id(e, "fa-go0").click(); await tick(e.w, 50); };
+  const typeIn = (e, v) => { id(e, "fa-in").value = v; };
+  const answer = async (e, v) => { typeIn(e, v); id(e, "fa-go").click(); await tick(e.w, 14); };
+  const right = e => answer(e, U(e).F.cur.a[0]);
+  const wrong = e => answer(e, "zzz qqq");
+  const next = async e => { id(e, "fa-go").click(); await tick(e.w, 14); };
+  const clean = (e, where) => {
+    if (U(e).run) bad(where, "the fight is still marked as running");
+    if (id(e, "fx")) bad(where, "the dark layer was left on the page");
+    if (id(e, "fa-cracks")) bad(where, "cracks were left on the page");
+    if (e.d.body.classList.contains("froya")) bad(where, "the page is still in fight mode");
+    if (e.d.documentElement.classList.contains("fa-lock") || e.d.documentElement.classList.contains("fa-void")) bad(where, "the page is still locked or white");
+    for (const s of ["header.top", "main", "nav.tabbar"]) if ($(e, s).inert) bad(where, s + " is still inert (nothing could be tapped)");
+    if (e.ls.getItem("bossfroya-run")) bad(where, "the 'fight running' flag was left behind");
+  };
+  const slammedRow = (e, where) => {
+    const r = row(e);
+    if (!r) return bad(where, "no ??? row on the Settings page");
+    if (r.getAttribute("aria-checked") !== "false") bad(where, "the switch is still on");
+    if (!r.disabled) bad(where, "the switch should be greyed out after the slam");
+    if (!r.classList.contains("slam")) bad(where, "the slam animation did not run");
+    if (e.ls.getItem("bossslam")) bad(where, "the slam flag was not used up");
+    if (!/Study first/.test(text(r))) bad(where, "the greyed row should say how to open it again: " + text(r));
+  };
+
+  // ---------- who may open it
+  {
+    const lock = await boot("settings", { best8: "89" });
+    const r = row(lock);
+    if (!r) bad("froya gate", "no ??? row in Settings");
+    else {
+      if (text(r.querySelector("b")) !== "???") bad("froya gate", "the row should be called ???");
+      if (!r.disabled) bad("froya gate", "the row should be greyed out below 90%");
+      if (!/Not yet/.test(text(r))) bad("froya gate", "locked text: " + text(r));
+      if (r.parentNode !== $(lock, ".sets").lastElementChild) bad("froya gate", "the ??? row should be the last one in the list");
+      if (lock.d.querySelectorAll(".sw:not(.sw-x)").length !== 3) bad("froya gate", "the other three switches changed");
+      r.click(); await tick(lock.w, 30);
+      if (U(lock).run) bad("froya gate", "a greyed-out row started the fight");
+    }
+    if (lock.errors.length) bad("froya gate", lock.errors.join(" | "));
+    const cases = [
+      [{ best8: "90" }, "", false, /Don’t/, "90% opens it"],
+      [{ best8: "100" }, "", false, /Don’t/, "100% opens it"],
+      [{ best7: "100", best8: "50" }, "", true, /Not yet/, "only Lesson 8’s ★ counts"],
+      [{ best8: "92", bosslock: "1" }, "", true, /Study first/, "cool-down after a loss"],
+      [{ best8: "92", bossfroya: JSON.stringify({ t: 754, h: 2, n: 1 }) }, "", false, /Beaten\. Fastest time 12:34\. Again\?/, "after a win"],
+      [{ best8: "0" }, "?preview=froya", false, /Don’t/, "preview link opens it"],
+      [{ best8: "0", bosslock: "1" }, "?preview=froya", false, /Don’t/, "preview link ignores the cool-down"]
+    ];
+    for (const [seed, search, off, re, label] of cases) {
+      const e = await boot("settings", seed, search), r2 = row(e);
+      if (!r2) { bad("froya gate", label + ": no row"); continue; }
+      if (r2.disabled !== off) bad("froya gate", `${label}: disabled is ${r2.disabled}, should be ${off}`);
+      if (!re.test(text(r2))) bad("froya gate", `${label}: text is "${text(r2)}"`);
+      if (search && e.ls.getItem("bosslock")) bad("froya gate", label + ": the cool-down was not cleared");
+    }
+  }
+
+  // ---------- the cinematic locks everything, and leaving it counts as running away
+  {
+    const e = await boot("settings", { best8: "92" }), r = row(e);
+    FA(e).CFG.slamDelay = 40;
+    r.click();
+    if (!id(e, "fx")) bad("froya lock", "no dark layer right after the flip");
+    if (!e.d.documentElement.classList.contains("fa-lock")) bad("froya lock", "the page is not locked");
+    for (const s of ["header.top", "main", "nav.tabbar"]) if (!$(e, s).inert) bad("froya lock", s + " can still be used during the intro");
+    if (e.ls.getItem("bossfroya-run") !== "1") bad("froya lock", "the 'fight running' flag was not set");
+    if (r.getAttribute("aria-checked") !== "true") bad("froya lock", "the switch did not turn on");
+    const ev = new e.w.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+    e.d.body.dispatchEvent(ev);
+    if (!ev.defaultPrevented) bad("froya lock", "keys are not blocked during the cinematic");
+    r.click();                                                    // a second flip must not start a second run
+    const run1 = U(e).run; r.click(); if (U(e).run !== run1) bad("froya lock", "a second flip started another run");
+    await tick(e.w, 300);
+    e.w.location.hash = "grammar"; await tick(e.w, 60);          // the back button, a new address
+    if (U(e).run) bad("froya leave", "still running after leaving");
+    if (e.ls.getItem("bosslock") !== "1") bad("froya leave", "leaving did not start the cool-down");
+    if (!/#settings/.test(e.w.location.hash)) bad("froya leave", "should land on Settings, got " + e.w.location.hash);
+    if (!/^Settings/.test(text($(e, "#page h1")))) bad("froya leave", "the Settings page is not showing");
+    clean(e, "froya leave");
+    await tick(e.w, 600);                                        // the slam, then the switch greys out
+    slammedRow(e, "froya leave");
+    if (e.d.querySelectorAll("#froya-sw").length !== 1) bad("froya leave", "more than one ??? row");
+    if (e.errors.length) bad("froya leave", e.errors.join(" | "));
+  }
+
+  // ---------- the question pool
+  {
+    const e = await boot("settings", { best8: "92" }), u = U(e), E = e.w.ENGINE;
+    const q = u.buildQueue(), want = FA(e).CFG.length + FA(e).CFG.spare;
+    if (q.length !== want) bad("froya pool", `queue has ${q.length} questions, expected ${want}`);
+    if (new Set(q.map(x => x.q)).size !== q.length) bad("froya pool", "the same question twice in one queue");
+    let words = 0;
+    for (const x of q) {
+      if (x.o || x.write) bad("froya pool", "a multiple-choice or writing question: " + x.q);
+      if (/^Translate to English/.test(x.q)) bad("froya pool", "an easy question: " + x.q);
+      if (/^Join with “fordi”/.test(x.q)) bad("froya pool", "an unfair question (fordi can go first): " + x.q);
+      if (!E.isCorrect(x, x.a[0])) bad("froya pool", "the first accepted answer is not accepted: " + x.q);
+      const n = x.a[0].split(/\s+/).length; words += n;
+      if (n < 3) bad("froya pool", "too short for this fight: " + x.q + " -> " + x.a[0]);
+    }
+    if (words / q.length < 5.5) bad("froya pool", "the questions are too short on average: " + (words / q.length).toFixed(1) + " words");
+    const all = u.hardPool();
+    if (all.length < 120) bad("froya pool", "only " + all.length + " questions to draw from");
+    for (const x of all) { const t = u.timeFor(x.q); if (t < 22 || t > 48) bad("froya pool", `time ${t}s out of range for ${x.q}`); }
+    if (new Set([...Array(8)].map(() => u.buildQueue()[0].q)).size < 2) bad("froya pool", "every run starts with the same question");
+  }
+
+  // ---------- the fight: hearts, clock, cracks, feedback
+  {
+    const e = await boot("settings", { best8: "92" });
+    if (!await toIntro(e)) bad("froya intro", "the intro never reached the Bring it button: " + e.errors.join(" | "));
+    const f = U(e);
+    if (!f.F || f.F.phase !== "intro") bad("froya intro", "not in the intro phase");
+    if (!/Fifty questions/.test(text(id(e, "fa-say")))) bad("froya intro", "her opening line is missing: " + text(id(e, "fa-say")));
+    if (id(e, "fx") || e.d.documentElement.classList.contains("fa-lock") || $(e, "main").inert) bad("froya intro", "the page was not given back at the Bring it button");
+    if (!e.d.body.classList.contains("froya")) bad("froya intro", "the page is not in fight mode");
+    if (e.ls.getItem("bossfroya-run") !== "1") bad("froya intro", "the 'fight running' flag is missing");
+    id(e, "fa-go0").click(); await tick(e.w, 60);
+    if (!$(e, ".fa.fight")) bad("froya fight", "the fight did not start");
+    if (e.d.activeElement !== id(e, "fa-in")) bad("froya fight", "the answer box is not focused (the phone keyboard would not open)");
+    if (e.d.querySelectorAll(".fa-heart").length !== 3 || e.d.querySelector(".fa-heart.lost")) bad("froya fight", "should start with 3 whole hearts");
+    if (e.d.querySelectorAll("#fa-ticks i").length !== 50) bad("froya fight", "the progress bar should have 50 steps");
+    const sec = Number(text(id(e, "fa-sec")));
+    if (!(sec >= 22 && sec <= 48)) bad("froya fight", "the clock should show 22 to 48 seconds, shows " + text(id(e, "fa-sec")));
+    if (!text(id(e, "fa-qb"))) bad("froya fight", "no question on screen");
+    if (e.d.querySelectorAll(".key").length !== 3) bad("froya fight", "the æ ø å buttons are missing");
+    if (e.d.getElementById("hintbtn") || /hint/i.test(text(id(e, "fa-out")))) bad("froya fight", "hints should not exist in the fight");
+
+    // an empty answer costs nothing
+    typeIn(e, "   "); id(e, "fa-go").click();
+    if (f.F.hearts !== 3 || f.F.phase !== "ask" || !id(e, "fa-in").classList.contains("shake")) bad("froya fight", "an empty answer should only shake the box");
+    // letter button
+    id(e, "fa-in").value = ""; $(e, ".key[data-c='ø']").click();
+    if (id(e, "fa-in").value !== "ø") bad("froya fight", "the ø button did not type ø");
+    // Enter submits
+    const q0 = f.F.cur; typeIn(e, q0.a[0]);
+    id(e, "fa-in").dispatchEvent(new e.w.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    if (f.F.correct !== 1) bad("froya fight", "Enter did not submit");
+    // right answer: instant feedback in the UI
+    if (text(id(e, "fa-count")) !== "1 / 50") bad("froya fight", "count shows " + text(id(e, "fa-count")));
+    if (e.d.querySelectorAll("#fa-ticks i.on").length !== 1) bad("froya fight", "the progress bar did not fill one step");
+    if (!/cat-oops\.png$/.test($(e, "#fa-boss img").getAttribute("src"))) bad("froya fight", "Frøya should flinch when you are right");
+    if (!text(id(e, "fa-say"))) bad("froya fight", "she says nothing after a right answer");
+    // typing while she judges is ignored
+    id(e, "fa-in").value = "abc"; id(e, "fa-in").dispatchEvent(new e.w.Event("input", { bubbles: true }));
+    if (id(e, "fa-in").value !== q0.a[0]) bad("froya fight", "the box should be frozen after you submit");
+    await tick(e.w, 30);
+    if (f.F.phase !== "ask" || f.F.cur === q0 || id(e, "fa-in").value !== "") bad("froya fight", "the next question did not appear");
+    for (let i = 0; i < 4; i++) await right(e);
+    if (f.F.correct !== 5 || text(id(e, "fa-count")) !== "5 / 50") bad("froya fight", "five right answers should read 5 / 50");
+
+    // first mistake
+    const qa = f.F.cur;
+    typeIn(e, "zzz qqq"); id(e, "fa-go").click();
+    if (f.F.hearts !== 2 || e.d.querySelectorAll(".fa-heart.lost").length !== 1) bad("froya mistake 1", "a heart should break");
+    if (e.d.querySelectorAll("#fa-cracks .crack").length !== 1) bad("froya mistake 1", "the screen should have 1 crack");
+    if (!/cat-happy\.png$/.test($(e, "#fa-boss img").getAttribute("src"))) bad("froya mistake 1", "Frøya should smirk");
+    const fb = text(id(e, "fa-out"));
+    if (!/Not quite|Close/.test(fb) || BAD.test(fb) || fb.length < 40) bad("froya mistake 1", "feedback: " + fb.slice(0, 160));
+    if (text(id(e, "fa-go")) !== "Next") bad("froya mistake 1", "the button should say Next");
+    if (f.F.correct !== 5) bad("froya mistake 1", "the count changed");
+    typeIn(e, qa.a[0]); id(e, "fa-in").dispatchEvent(new e.w.Event("input", { bubbles: true }));
+    if (id(e, "fa-in").value !== "zzz qqq") bad("froya mistake 1", "the box should be frozen while you read");
+    await next(e);
+    if (f.F.phase !== "ask" || id(e, "fa-out").innerHTML !== "" || text(id(e, "fa-go")) !== "Check") bad("froya mistake 1", "Next did not bring the next question");
+    if (f.F.cur === qa) bad("froya mistake 1", "a missed question must not come straight back");
+
+    // second mistake: the clock runs out
+    f.F.deadline = e.w.performance.now() - 5;
+    await tick(e.w, 70);
+    if (f.F.phase !== "feedback" || f.F.hearts !== 1) bad("froya timeout", `phase ${f.F.phase}, hearts ${f.F.hearts}`);
+    if (!/Too slow/.test(text(id(e, "fa-out"))) || !new RegExp(f.F.cur.a[0].split(" ")[0]).test(text(id(e, "fa-out")))) bad("froya timeout", "the box should say Too slow and show the answer: " + text(id(e, "fa-out")).slice(0, 120));
+    if (e.d.querySelectorAll("#fa-cracks .crack").length !== 2) bad("froya timeout", "the screen should have 2 cracks");
+    if (!id(e, "fa-bar").classList.contains("refill")) bad("froya timeout", "the bar should refill");
+    await next(e);
+    // the 50th answer is not far off, the clock is only 22 seconds or more: it must tick down
+    const w0 = parseFloat(id(e, "fa-bar").style.transform.replace(/[^0-9.]/g, "")) || 1;
+    await tick(e.w, 300);
+    const w1 = parseFloat(id(e, "fa-bar").style.transform.replace(/[^0-9.]/g, "")) || 1;
+    if (!(w1 < w0 - 0.003)) bad("froya fight", `the clock bar is not ticking down (${w0} -> ${w1})`);
+
+    // third mistake: she wins
+    typeIn(e, "zzz qqq"); id(e, "fa-go").click();
+    if (e.d.querySelectorAll("#fa-cracks .crack").length !== 3) bad("froya mistake 3", "the screen should have 3 cracks");
+    if (f.F.phase !== "dying") bad("froya mistake 3", "phase is " + f.F.phase);
+    if (e.ls.getItem("bosslock") !== "1" || e.ls.getItem("bossslam") !== "1") bad("froya mistake 3", "the loss must be saved at once");
+    await until(e, () => !U(e).run, 3000);
+    await tick(e.w, 40);
+    clean(e, "froya lose");
+    if (!/#settings/.test(e.w.location.hash) || !/^Settings/.test(text($(e, "#page h1")))) bad("froya lose", "should end on the Settings page");
+    if (e.ls.getItem("bosslock") !== "1") bad("froya lose", "no cool-down after a loss");
+    if (e.ls.getItem("bossfroya")) bad("froya lose", "a loss must not save a record");
+    await tick(e.w, 100);
+    slammedRow(e, "froya lose");
+    // finishing a lesson stage brings her back
+    const g = await boot("lesson-0-practice", { best8: "92", bosslock: "1" });
+    await drive(g, "froya cool-down");
+    if (g.ls.getItem("bosslock")) bad("froya cool-down", "finishing a lesson stage should end the cool-down");
+    await go(g, "settings");
+    if (row(g).disabled || !/Don’t/.test(text(row(g)))) bad("froya cool-down", "the row should open again: " + text(row(g)));
+    const h = await boot("lesson-0-practice", { best8: "92", bosslock: "1" });
+    h.d.getElementById("go") && h.w.__app.S && (() => { const q = h.w.__app.S.cur; const inp = h.d.getElementById("in"); if (inp) { inp.value = q.a[0]; h.d.getElementById("go").click(); } })();
+    if (h.ls.getItem("bosslock") !== "1") bad("froya cool-down", "answering one question must not end the cool-down");
+    if (e.errors.length) bad("froya fight", e.errors.slice(0, 3).join(" | "));
+  }
+
+  // ---------- leaving in the middle of the fight, and reloading in the middle
+  {
+    const e = await boot("settings", { best8: "92" });
+    FA(e).CFG.slamDelay = 40;
+    await fight(e); await wrong(e);
+    if (!id(e, "fa-cracks")) bad("froya leave", "setup: no crack on screen");
+    e.w.location.hash = "lessons"; await tick(e.w, 80);
+    clean(e, "froya leave mid-fight");
+    if (e.ls.getItem("bosslock") !== "1") bad("froya leave mid-fight", "no cool-down");
+    await tick(e.w, 600);
+    slammedRow(e, "froya leave mid-fight");
+    if (e.errors.length) bad("froya leave mid-fight", e.errors.slice(0, 3).join(" | "));
+
+    const r = await boot("grammar", { best8: "92", "bossfroya-run": "1" });
+    if (r.ls.getItem("bossfroya-run")) bad("froya reload", "the flag should be used up");
+    if (r.ls.getItem("bosslock") !== "1") bad("froya reload", "closing the app mid-fight should start the cool-down");
+    if (!/#settings/.test(r.w.location.hash)) bad("froya reload", "should open on Settings, got " + r.w.location.hash);
+    const rr = row(r);
+    if (!rr || !rr.classList.contains("holding") || rr.getAttribute("aria-checked") !== "true") bad("froya reload", "the switch should still be on, then slam");
+    FA(r).CFG.slamDelay = 40; r.w.__app.route(); await tick(r.w, 600);
+    slammedRow(r, "froya reload");
+    if (r.errors.length) bad("froya reload", r.errors.slice(0, 3).join(" | "));
+  }
+
+  // ---------- winning
+  {
+    const e = await boot("settings", { best8: "92" });
+    await fight(e); await wrong(e); await next(e);
+    const f = U(e); f.F.correct = 49;
+    await right(e);
+    if (e.ls.getItem("bossfroya-run")) bad("froya win", "the 'fight running' flag should be gone at once");
+    const shown = await until(e, () => id(e, "fa-card") && !id(e, "fa-card").hidden, 4000);
+    if (!shown) bad("froya win", "the win card never appeared: " + e.errors.join(" | "));
+    else {
+      const t = text(id(e, "fa-card"));
+      if (!/You beat Frøya/.test(t) || !/hearts left/.test(t) || BAD.test(t)) bad("froya win", "card text: " + t);
+      if (!/2\/3/.test(t)) bad("froya win", "hearts left should read 2/3: " + t);
+      const rec = JSON.parse(e.ls.getItem("bossfroya") || "null");
+      if (!rec || rec.n !== 1 || rec.h !== 2 || !(rec.t >= 1)) bad("froya win", "record: " + e.ls.getItem("bossfroya"));
+      if (e.ls.getItem("bosslock")) bad("froya win", "a win must not start the cool-down");
+      id(e, "fa-back").click(); await tick(e.w, 30);
+      clean(e, "froya win");
+      if (!/^Settings/.test(text($(e, "#page h1")))) bad("froya win", "Back to settings did not open Settings");
+      const r = row(e);
+      if (r.disabled || !/Beaten\. Fastest time \d+:\d\d\. Again\?/.test(text(r))) bad("froya win", "row after a win: " + text(r));
+      // and she can be fought again, and a worse run does not replace the record
+      await fight(e); await wrong(e); await next(e); await wrong(e); await next(e); await wrong(e);
+      await until(e, () => !U(e).run, 3000); await tick(e.w, 40);
+      const rec2 = JSON.parse(e.ls.getItem("bossfroya") || "null");
+      if (!rec2 || rec2.n !== 1) bad("froya win", "a loss changed the record: " + e.ls.getItem("bossfroya"));
+    }
+    if (e.errors.length) bad("froya win", e.errors.slice(0, 3).join(" | "));
+
+    const p = await boot("settings", { best8: "0" }, "?preview=froya");
+    await fight(p); U(p).F.correct = 49; await right(p);
+    await until(p, () => id(p, "fa-card") && !id(p, "fa-card").hidden, 4000);
+    if (p.ls.getItem("bossfroya")) bad("froya preview", "the preview link must not save a record");
+  }
+
+  // ---------- phone keyboard and Enter key
+  {
+    const e = await boot("settings", { best8: "92" });
+    e.w.matchMedia = q => ({ matches: /pointer: coarse/.test(q) });
+    await fight(e);
+    const ev = new e.w.Event("pointerdown", { bubbles: true, cancelable: true });
+    id(e, "fa-go").dispatchEvent(ev);
+    if (!ev.defaultPrevented) bad("froya phone", "tapping Check would close the phone keyboard");
+    await right(e);
+    if (e.d.activeElement !== id(e, "fa-in")) bad("froya phone", "the box lost focus after a right answer, so the keyboard would close");
+    await wrong(e);
+    if (e.d.activeElement === id(e, "fa-in")) bad("froya phone", "the keyboard should close after a mistake so the explanation can be read");
+    e.d.body.dispatchEvent(new e.w.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    await tick(e.w, 20);
+    if (U(e).F.phase !== "ask" || e.d.activeElement !== id(e, "fa-in")) bad("froya phone", "Enter should bring the next question and focus the box");
+    const d = await boot("settings", { best8: "92" });
+    await fight(d); await wrong(d);
+    if (d.d.activeElement !== id(d, "fa-in")) bad("froya desktop", "on a computer the box keeps its focus after a mistake");
+    if (e.errors.length || d.errors.length) bad("froya phone", e.errors.concat(d.errors).slice(0, 3).join(" | "));
+  }
+
+  // ---------- calm mode, sound button, Reset progress
+  {
+    const e = await boot("settings", { best8: "92", "opt-calm": "1" });
+    await fight(e); await wrong(e);
+    if (!$(e, "#fa-cracks .crack")) bad("froya calm", "the crack should still be drawn");
+    if ($(e, ".fa-flash") || /fa-shake/.test($(e, "main").className)) bad("froya calm", "no flash or shake in calm mode");
+    if (e.errors.length) bad("froya calm", e.errors.slice(0, 3).join(" | "));
+
+    const m = await boot("settings", { best8: "92" });
+    await fight(m);
+    const mute = id(m, "fa-mute");
+    mute.click(); if (m.ls.getItem("opt-nosound") !== "1" || !mute.classList.contains("muted")) bad("froya sound", "the mute button did not save");
+    mute.click(); if (m.ls.getItem("opt-nosound") !== null || mute.classList.contains("muted")) bad("froya sound", "the mute button did not turn sound back on");
+    mute.click();
+
+    const r = await boot("settings", { best8: "92", bosslock: "1", bossslam: "1", bossfroya: JSON.stringify({ t: 700, h: 3, n: 2 }), "opt-nosound": "1", "bossfroya-run": "" });
+    id(r, "reset1").click(); id(r, "reset-yes").click();
+    for (const k of ["bosslock", "bossfroya", "bossslam", "best8"]) if (r.ls.getItem(k)) bad("froya reset", k + " survived Reset progress");
+    if (r.ls.getItem("opt-nosound") !== "1") bad("froya reset", "Reset progress erased the sound setting");
+    if (!row(r).disabled || !/Not yet/.test(text(row(r)))) bad("froya reset", "after a reset the row should be locked again: " + text(row(r)));
+    if (r.errors.length) bad("froya reset", r.errors.slice(0, 3).join(" | "));
+  }
+};
