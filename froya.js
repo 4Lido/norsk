@@ -349,11 +349,17 @@
   const refill = () => { const bar = $("#fa-bar"); if (!bar) return; bar.classList.add("refill"); bar.style.transform = "scaleX(1)"; $("#fa-time").classList.remove("low"); $("#fa-sec").textContent = ""; run.sec = -1; run.low = false; };
 
   // ---------- answering ----------
+  // [what she says, a small translation under it]. Every Norwegian line carries its English, so each one teaches a word.
   const LINES = {
-    right: [["Hm."], ["Lucky."], ["Again."], ["Fine."], ["Ikke dårlig.", "Not bad."], ["Don’t get cocky."], ["…"], ["Beginner’s luck."]],
-    wrong: [["Fool."], ["Tsk."], ["Feil.", "Wrong."], ["Pathetic."], ["Is that all?"], ["Sit down."], ["Hah."]],
-    late: [["Too slow."], ["For sent.", "Too late."], ["Tick tock."]]
+    right: [["Hm."], ["Lucky."], ["Again."], ["Fine."], ["Ikke dårlig.", "Not bad."], ["Don’t get cocky."], ["…"], ["Beginner’s luck."],
+      ["Bare flaks.", "Just luck."], ["Irriterende.", "Annoying."], ["Hvordan?", "How?"], ["Pass deg.", "Watch yourself."], ["Ikke så fort.", "Not so fast."],
+      ["Fine. Neste.", "neste = next"], ["Hm. Imponerende.", "imponerende = impressive"]],
+    wrong: [["Fool."], ["Tsk."], ["Feil.", "Wrong."], ["Pathetic."], ["Is that all?"], ["Sit down."], ["Hah."],
+      ["Tosk.", "Fool."], ["Stakkars deg.", "Poor you."], ["Elendig.", "Wretched."], ["Gå hjem.", "Go home."], ["Så synd.", "Too bad."],
+      ["Aldri i livet.", "Never in your life."], ["Sit down, tosk.", "tosk = fool"]],
+    late: [["Too slow."], ["For sent.", "Too late."], ["Tick tock."], ["For treg.", "Too slow."], ["Tiden er ute.", "Time is up."], ["Sneglefart.", "Snail’s pace."]]
   };
+  const LOSE = [["Fool."], ["Tosk.", "Fool."]];          // the last word, with the mistake that loses
   const MILES = { 10: "Ten. You’re still here?", 25: "Halfway. Annoying.", 40: "…how.", 49: "No. No no no.", 50: "No." };
   function pickLine(kind) {
     const list = LINES[kind]; let i; do { i = Math.floor(Math.random() * list.length); } while (list.length > 1 && F.last[kind] === i);
@@ -381,7 +387,7 @@
     F.hearts--; F.mistakes++;
     const heart = $$("#fa-hearts .fa-heart")[F.hearts]; if (heart) heart.classList.add("lost");
     crack(F.mistakes);
-    setBoss("happy"); const ln = F.hearts <= 0 ? ["Fool."] : pickLine(kind === "late" ? "late" : "wrong"); sayNow(ln[0], ln[1]);
+    setBoss("happy"); const ln = F.hearts <= 0 ? LOSE[Math.floor(Math.random() * LOSE.length)] : pickLine(kind === "late" ? "late" : "wrong"); sayNow(ln[0], ln[1]);
     if (F.hearts <= 0) return guard(lose());
     F.phase = "feedback"; F.locked = val;
     const q = F.cur, empty = !clean(val), wasRight = !empty && E.isCorrect(q, val);       // typed the right thing, but too late
@@ -582,5 +588,5 @@
   }
 
   N.froya = { rowHtml, bindRow, refreshRow, state, CFG };
-  if (window.__NORSK_TEST) N.froya._ = { get run() { return run; }, get F() { return F; }, K, buildQueue, hardPool, timeFor, crackSvg, sfx, audio, useContext(ctx) { AC = ctx; MASTER = chain(ctx); } };
+  if (window.__NORSK_TEST) N.froya._ = { get run() { return run; }, get F() { return F; }, K, buildQueue, hardPool, timeFor, crackSvg, sfx, audio, LINES, LOSE, pickLine, useContext(ctx) { AC = ctx; MASTER = chain(ctx); } };
 })();

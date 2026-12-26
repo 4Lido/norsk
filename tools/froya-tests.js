@@ -235,6 +235,7 @@ module.exports = async function froyaTests({ boot, go, tick, text, bad, drive })
     if (e.d.querySelectorAll("#fa-cracks .crack").length !== 3) bad("froya mistake 3", "the screen should have 3 cracks");
     if (f.F.phase !== "dying") bad("froya mistake 3", "phase is " + f.F.phase);
     if (id(e, "fa-rv")) bad("froya mistake 3", "the mistake that loses gets no explanation window");
+    if (!/^(Fool\.|Tosk\.\s*Fool\.)$/.test(text(id(e, "fa-say")))) bad("froya mistake 3", "her last word should be Fool. or Tosk.: " + text(id(e, "fa-say")));
     if (e.ls.getItem("bosslock") !== "1" || e.ls.getItem("bossslam") !== "1") bad("froya mistake 3", "the loss must be saved at once");
     await until(e, () => !U(e).run, 3000);
     await tick(e.w, 40);
@@ -313,6 +314,48 @@ module.exports = async function froyaTests({ boot, go, tick, text, bad, drive })
     await wrong(p); await next(p);
     if (p.d.activeElement !== id(p, "fa-in")) bad("froya phone review", "tapping Next should open the keyboard again");
     if (p.errors.length) bad("froya phone review", p.errors.slice(0, 3).join(" | "));
+  }
+
+  // ---------- what she says: all the English she always had, plus Norwegian lines that carry their translation
+  {
+    const e = await boot("settings", { best8: "92" }); await fight(e);
+    const u = U(e), old = {
+      right: ["Hm.", "Lucky.", "Again.", "Fine.", "Ikke dårlig.", "Don’t get cocky.", "…", "Beginner’s luck."],
+      wrong: ["Fool.", "Tsk.", "Feil.", "Pathetic.", "Is that all?", "Sit down.", "Hah."],
+      late: ["Too slow.", "For sent.", "Tick tock."]
+    }, english = {                          // the only lines allowed to have no translation: they are English already
+      right: ["Hm.", "Lucky.", "Again.", "Fine.", "Don’t get cocky.", "…", "Beginner’s luck."],
+      wrong: ["Fool.", "Tsk.", "Pathetic.", "Is that all?", "Sit down.", "Hah."],
+      late: ["Too slow.", "Tick tock."]
+    };
+    for (const kind of ["right", "wrong", "late"]) {
+      const seen = new Map(); let prev = null;
+      for (let i = 0; i < 600; i++) {
+        const ln = u.pickLine(kind), k = ln.join("|");
+        if (k === prev) bad("froya lines", `${kind}: the same line twice in a row: ${ln[0]}`);
+        prev = k; seen.set(ln[0], ln[1] || "");
+      }
+      for (const t of old[kind]) if (!seen.has(t)) bad("froya lines", `${kind}: she no longer says "${t}"`);
+      const translated = [...seen.values()].filter(Boolean).length, plain = seen.size - translated;
+      if (translated < 4) bad("froya lines", `${kind}: only ${translated} lines with a translation, she should have a few new Norwegian ones`);
+      if (plain < 2) bad("froya lines", `${kind}: only ${plain} English-only lines, the mix should stay mixed`);
+      for (const [t, g] of seen) {
+        if (!g && !english[kind].includes(t)) bad("froya lines", `${kind}: "${t}" has no translation (every Norwegian line carries its English)`);
+        if (BAD.test(t + g)) bad("froya lines", `${kind}: broken line "${t}" / "${g}"`);
+        if (t.length > 24 || g.length > 40) bad("froya lines", `${kind}: "${t}" / "${g}" is too long for the speech spot`);
+      }
+      if (kind === "wrong" && seen.get("Tosk.") !== "Fool.") bad("froya lines", "Tosk. (fool) should be one of the things she says after a wrong answer");
+    }
+    if (!u.LOSE.some(l => l[0] === "Fool." && !l[1]) || !u.LOSE.some(l => l[0] === "Tosk." && l[1] === "Fool.")) bad("froya lines", "the losing blow should be Fool. or Tosk.");
+    // and the losing blow really is picked from those two
+    for (const [r, want] of [[0.01, /^Fool\.$/], [0.99, /^Tosk\.\s*Fool\.$/]]) {
+      const g = await boot("settings", { best8: "92" }); await fight(g);
+      await wrong(g); await next(g); await wrong(g); await next(g);
+      g.w.Math.random = () => r;
+      typeIn(g, "zzz qqq"); id(g, "fa-go").click();
+      if (!want.test(text(id(g, "fa-say")))) bad("froya lines", `the losing blow said "${text(id(g, "fa-say"))}" for a roll of ${r}`);
+    }
+    if (e.errors.length) bad("froya lines", e.errors.slice(0, 3).join(" | "));
   }
 
   // ---------- leaving in the middle of the fight, and reloading in the middle
