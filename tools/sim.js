@@ -460,6 +460,12 @@ async function driveSlips(env, slips, onWrong, onStep) {
   await go(env, "grammar");
   const gt = text(env.d.getElementById("page"));
   if (env.d.querySelectorAll(".refsec").length !== env.w.REFERENCE.length) bad("grammar", "sections");
+  {
+    // the short "i or på" note: the rule, the island exception and the country mistake must all be on the page
+    const ipa = env.d.getElementById("ref-ipa"), it = ipa ? text(ipa) : "";
+    if (!/Choosing i or på/.test(it) || !/på Island/.test(it) || !/Jeg bor på Norge/.test(it) || !/Jeg bor i Norge/.test(it)) bad("grammar", "i or på section is missing or incomplete");
+    if (ipa && ipa.querySelectorAll("table tr").length < 8) bad("grammar", "i or på table is too short");
+  }
   if (env.d.querySelectorAll(".lnotes > details").length !== 9) bad("grammar", "lesson details");
   if (BADTEXT.test(gt)) bad("grammar", "bad text: " + (gt.match(BADTEXT) || [])[0]);
   env.d.querySelector("#refnav .chip").click();

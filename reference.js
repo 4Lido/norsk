@@ -1,7 +1,7 @@
 // Grammar reference: short tables to look things up quickly.
 // The lessons' own notes are added below these on the Grammar page.
 (function () {
-  const { egs, rule, tbl } = window.NK;
+  const { egs, rule, mistake, tbl } = window.NK;
   window.REFERENCE = [
     {
       id: "pronouns", title: "Pronouns, er and har",
@@ -73,6 +73,24 @@
           ["<b>alltid</b>", "always", "<b>i</b>", "in"], ["<b>ofte</b>", "often", "<b>på</b>", "on, at"], ["<b>aldri</b>", "never", "<b>til</b>", "to"], ["<b>også</b>", "also, too", "<b>fra</b>", "from"], ["<b>bare</b>", "only, just", "<b>med</b>", "with"], ["<b>litt</b>", "a little", "<b>hjemme</b> / <b>hjem</b>", "at home / (to) home"]
         ]) +
         egs([["Jeg spiser alltid pizza.", "I always eat pizza."], ["Han spiser aldri fisk.", "He never eats fish."], ["Jeg er hjemme. Jeg går hjem.", "I am at home. I am going home."]])
+    },
+    {
+      id: "ipa", title: "Choosing i or på",
+      html:
+        "<p><b>i</b> means <i>in</i>: inside something with borders. <b>på</b> means <i>on</i>, but Norwegian stretches it to cover <i>at</i>, <i>in</i>, <i>for</i> and <i>about</i> as well. English picks in, on or at by habit, and so does Norwegian, so learn the common ones as chunks.</p>" +
+        tbl(["", "Used for", "Examples"], [
+          ["<b>i</b>", "countries and cities", "<b>i Norge</b>, <b>i Oslo</b>"],
+          ["<b>i</b>", "inside a place or thing", "<b>i huset</b>, <b>i parken</b>, <b>i bilen</b>"],
+          ["<b>i</b>", "months, today, this year", "<b>i januar</b>, <b>i dag</b>, <b>i år</b>"],
+          ["<b>på</b>", "on a surface", "<b>på bordet</b>, <b>på stolen</b>"],
+          ["<b>på</b>", "a place where you do something", "<b>på skolen</b> (at school), <b>på jobb</b> (at work), <b>på kjøkkenet</b> (in the kitchen)"],
+          ["<b>på</b>", "islands", "<b>på Island</b> (in Iceland), <b>på Svalbard</b>"],
+          ["<b>på</b>", "languages", "<b>på norsk</b> (in Norwegian), <b>på engelsk</b> (in English)"],
+          ["<b>på</b>", "days and parts of the day", "<b>på mandag</b> (on Monday), <b>på kvelden</b> (in the evening)"],
+          ["<b>på</b>", "after some verbs", "<b>vente på</b> (wait for), <b>se på</b> (look at), <b>tenke på</b> (think about)"]
+        ]) +
+        egs([["Jeg bor i Norge.", "I live in Norway."], ["Jeg bor på Island.", "I live in Iceland."], ["Katten er på stolen.", "The cat is on the chair."], ["Hva heter “book” på norsk?", "What is “book” called in Norwegian?"]]) +
+        mistake("<s>Jeg bor på Norge.</s> Norge is a country, and countries and cities take <b>i</b>: <b>Jeg bor i Norge.</b> Islands are the exception: <b>på Island</b>, <b>på Svalbard</b>.")
     },
     {
       id: "joining", title: "Joining sentences",
