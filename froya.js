@@ -3,6 +3,8 @@
 //
 // How it is reached: Settings has one extra last row, "???". It is greyed out until the ★ on Lesson 8's test (90%).
 // Flipping it locks the page and plays the intro (black, one line, "Fool.", white, Frøya), then the fight starts at "Bring it".
+// After a mistake the explanation stays up for CFG.review seconds (a bar drains) and then the next question comes by itself.
+// Next skips ahead, nothing holds it back. There is no pause: the only thing that stops the clocks is the page being hidden.
 // Three mistakes (a wrong answer or the clock running out) lose. A loss, leaving the page mid-fight, or closing the app
 // mid-fight all end the same way: back on Settings, the switch slams off and greys out until any lesson stage, review or quiz
 // is finished (app.js sends "norsk:finish"). A win saves the fastest time and has no other effect.
@@ -22,11 +24,12 @@
     length: 50,                 // right answers needed to win
     spare: 8,                   // extra questions in the queue, so a mistake never runs it dry
     hearts: 3,
-    base: 16, perWord: 2.2, minTime: 22, maxTime: 48,   // seconds per question = base + perWord x words, kept between min and max
+    base: 13, perWord: 2.2, minTime: 19, maxTime: 45,   // seconds per question = base + perWord x words, kept between min and max
+    review: 5,                  // seconds the explanation after a mistake stays up, then the next question comes by itself
     advance: 800,               // ms between a right answer and the next question
     slamDelay: 1500,            // ms the switch stays on, once the page is back, before it is slammed off
     fast: false,                // tests only: skip every cinematic delay
-    timeScale: 1                // tests only: shrink the question timers
+    timeScale: 1                // tests only: shrink the question timers and the review
   };
   // What is kept on the device. All of them start with "boss", so Reset progress wipes them too.
   const K = { run: "bossfroya-run", lock: "bosslock", slam: "bossslam", rec: "bossfroya" };
@@ -292,37 +295,55 @@
     nextQuestion(true);
     loop();
   }
-  const primary = () => { if (!F) return; if (F.phase === "ask") submit(); else if (F.phase === "feedback") nextQuestion(); };
+  const primary = () => { if (!F) return; if (F.phase === "ask") submit(); else if (F.phase === "feedback") nextQuestion(true); };
 
-  function nextQuestion() {
+  // One countdown at a time: a question's clock, or the review after a mistake. Both hold still while the page is hidden.
+  function arm(ms) { F.limit = ms; F.deadline = now() + ms; F.left = ms; F.paused = document.hidden; }
+
+  // byHand: someone tapped or pressed Next. Only a tap lets a phone open its keyboard, so the box is only focused on its own
+  // when the review ran out by itself on a computer (or when it already has the focus).
+  function nextQuestion(byHand) {
     if (!F || F.dead) return;
     if (F.idx >= F.queue.length) F.queue.push(...buildQueue());      // cannot happen with the spare questions, but never run dry
     const q = F.cur = F.queue[F.idx++], input = $("#fa-in");
     const m = q.q.match(/^([^:]{3,48}): (.+)$/s);
     $("#fa-ql").textContent = m ? m[1] : ""; $("#fa-qb").textContent = m ? m[2] : q.q;
-    $("#fa-out").innerHTML = ""; $("#fa-go").textContent = "Check";
+    $("#fa-out").innerHTML = ""; $("#fa-go").textContent = "Check"; $(".fa-clock").classList.remove("rest");
     F.phase = "ask"; F.locked = ""; input.value = "";
     setBoss("idle");
-    F.limit = timeFor(q) * 1000; F.deadline = now() + F.limit; F.paused = false;
+    arm(timeFor(q) * 1000);
     const bar = $("#fa-bar"); bar.classList.remove("refill"); bar.style.transform = "scaleX(1)"; $("#fa-time").classList.remove("low");
-    input.focus({ preventScroll: true });
+    if (window.scrollY > 1) window.scrollTo(0, 0);                    // the explanation may have been scrolled to: bring the question back
+    if (!touch() || byHand || document.activeElement === input) input.focus({ preventScroll: true });
   }
-  // the clock
+  // the clock, and the review after a mistake
   function loop() {
     if (!run || run.dead) return;
-    if (F && F.phase === "ask" && !F.paused) {
-      const left = F.deadline - now(), f = Math.max(0, left / F.limit);
-      $("#fa-bar").style.transform = `scaleX(${f})`;
-      const s = Math.ceil(Math.max(0, left) / 1000 / CFG.timeScale);
-      if (s !== run.sec) { run.sec = s; $("#fa-sec").textContent = s; $("#fa-time").setAttribute("aria-valuenow", Math.round(f * 100)); }
-      const low = f < 0.25; if (low !== run.low) { run.low = low; $("#fa-time").classList.toggle("low", low); }
-      if (left <= 0) timeUp();
+    if (F && !F.paused) {
+      if (F.phase === "ask") {
+        const left = F.deadline - now(), f = Math.max(0, left / F.limit);
+        $("#fa-bar").style.transform = `scaleX(${f})`;
+        const s = Math.ceil(Math.max(0, left) / 1000 / CFG.timeScale);
+        if (s !== run.sec) { run.sec = s; $("#fa-sec").textContent = s; $("#fa-time").setAttribute("aria-valuenow", Math.round(f * 100)); }
+        const low = f < 0.25; if (low !== run.low) { run.low = low; $("#fa-time").classList.toggle("low", low); }
+        if (left <= 0) timeUp();
+      } else if (F.phase === "feedback") review();
     }
     run.raf = requestAnimationFrame(loop);
   }
+  // While the explanation is up a bar drains. When it is empty the next question simply arrives.
+  function review() {
+    const left = F.deadline - now(), f = Math.max(0, left / F.limit), bar = $("#fa-rbar"), n = $("#fa-rsec");
+    if (bar) bar.style.transform = `scaleX(${f})`;
+    const s = Math.ceil(Math.max(0, left) / 1000 / CFG.timeScale);
+    if (n && s !== run.rsec) { run.rsec = s; n.textContent = s; }
+    const low = f < 0.25; if (low !== run.rlow) { run.rlow = low; const rv = $("#fa-rv"); if (rv) rv.classList.toggle("low", low); }
+    if (left <= 0) nextQuestion(false);
+  }
   function onVis() {
     if (!run || !F) return;
-    if (document.hidden) { run.hiddenAt = now(); if (F.phase === "ask" && !F.paused) { F.paused = true; F.left = F.deadline - now(); } }
+    const timed = F.phase === "ask" || F.phase === "feedback";
+    if (document.hidden) { run.hiddenAt = now(); if (timed && !F.paused) { F.paused = true; F.left = F.deadline - now(); } }
     else { if (run.hiddenAt) { run.hidden += now() - run.hiddenAt; run.hiddenAt = 0; } if (F.paused) { F.paused = false; F.deadline = now() + F.left; } }
   }
   const refill = () => { const bar = $("#fa-bar"); if (!bar) return; bar.classList.add("refill"); bar.style.transform = "scaleX(1)"; $("#fa-time").classList.remove("low"); $("#fa-sec").textContent = ""; run.sec = -1; run.low = false; };
@@ -370,8 +391,11 @@
     const why = q.w ? `<p class="why">${esc(q.w)}</p>` : "";
     const toks = ex ? ex.b : [], gloss = toks.length ? `<details><summary>Word by word</summary><div class="inner">${E.glossHtml(toks)}</div></details>` : "";
     const head = kind === "late" ? "Too slow." : ex && ex.close ? "Close. Not enough." : "Not quite.";
-    $("#fa-out").innerHTML = `<div class="fa-fb"><h3>${head}</h3>${ans}${lines}${why}${gloss}</div>`;
-    if (touch()) $("#fa-in").blur();                             // on a phone the keyboard would cover the explanation; Next brings it back
+    const rv = `<div class="fa-rv" id="fa-rv" aria-hidden="true"><div class="fa-rt"><i id="fa-rbar"></i></div><span class="fa-rs">Next in <b id="fa-rsec">${CFG.review}</b></span></div>`;
+    $("#fa-out").innerHTML = `<div class="fa-fb">${rv}<h3>${head}</h3>${ans}${lines}${why}${gloss}</div>`;
+    $(".fa-clock").classList.add("rest"); run.rsec = CFG.review; run.rlow = false;
+    arm(CFG.review * 1000 * CFG.timeScale);                      // the explanation is on screen: from now on the clock is the bar in it
+    if (touch()) $("#fa-in").blur();                             // on a phone the keyboard would cover the explanation; tapping Next brings it back
     $("#fa-go").textContent = "Next";
     const r = $("#fa-out").getBoundingClientRect(); if (r.top > innerHeight * 0.65) window.scrollBy({ top: r.top - innerHeight * 0.45, behavior: calm() ? "auto" : "smooth" });
   }

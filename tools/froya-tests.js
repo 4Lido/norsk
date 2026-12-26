@@ -115,7 +115,18 @@ module.exports = async function froyaTests({ boot, go, tick, text, bad, drive })
     if (words / q.length < 5.5) bad("froya pool", "the questions are too short on average: " + (words / q.length).toFixed(1) + " words");
     const all = u.hardPool();
     if (all.length < 120) bad("froya pool", "only " + all.length + " questions to draw from");
-    for (const x of all) { const t = u.timeFor(x.q); if (t < 22 || t > 48) bad("froya pool", `time ${t}s out of range for ${x.q}`); }
+    for (const x of all) {                   // the whole pool, not only this queue: a bad question must be impossible, not just unlikely
+      if (x.q.o || x.q.write) bad("froya pool", "a multiple-choice or writing question can be drawn: " + x.q.q);
+      if (/^Translate to English/.test(x.q.q)) bad("froya pool", "an easy question can be drawn: " + x.q.q);
+      if (/^Join with “fordi”/.test(x.q.q)) bad("froya pool", "an unfair question can be drawn (fordi can go first): " + x.q.q);
+      if (!E.isCorrect(x.q, x.q.a[0])) bad("froya pool", "the first accepted answer is not accepted: " + x.q.q);
+    }
+    // every question has 3 seconds less than in the first version of the fight (it was 16 + 2.2 per word, between 22 and 48)
+    for (const x of all) {
+      const t = u.timeFor(x.q), was = Math.min(48, Math.max(22, 16 + 2.2 * x.words));
+      if (t < 19 || t > 45) bad("froya pool", `time ${t}s out of range for ${x.q.q}`);
+      if (Math.abs(was - t - 3) > 1e-9) bad("froya pool", `the clock should be 3 seconds shorter than before (${was}s -> ${t}s) for ${x.q.q}`);
+    }
     if (new Set([...Array(8)].map(() => u.buildQueue()[0].q)).size < 2) bad("froya pool", "every run starts with the same question");
   }
 
@@ -135,7 +146,7 @@ module.exports = async function froyaTests({ boot, go, tick, text, bad, drive })
     if (e.d.querySelectorAll(".fa-heart").length !== 3 || e.d.querySelector(".fa-heart.lost")) bad("froya fight", "should start with 3 whole hearts");
     if (e.d.querySelectorAll("#fa-ticks i").length !== 50) bad("froya fight", "the progress bar should have 50 steps");
     const sec = Number(text(id(e, "fa-sec")));
-    if (!(sec >= 22 && sec <= 48)) bad("froya fight", "the clock should show 22 to 48 seconds, shows " + text(id(e, "fa-sec")));
+    if (!(sec >= 19 && sec <= 45)) bad("froya fight", "the clock should show 19 to 45 seconds, shows " + text(id(e, "fa-sec")));
     if (!text(id(e, "fa-qb"))) bad("froya fight", "no question on screen");
     if (e.d.querySelectorAll(".key").length !== 3) bad("froya fight", "the æ ø å buttons are missing");
     if (e.d.getElementById("hintbtn") || /hint/i.test(text(id(e, "fa-out")))) bad("froya fight", "hints should not exist in the fight");
@@ -175,9 +186,25 @@ module.exports = async function froyaTests({ boot, go, tick, text, bad, drive })
     if (f.F.correct !== 5) bad("froya mistake 1", "the count changed");
     typeIn(e, qa.a[0]); id(e, "fa-in").dispatchEvent(new e.w.Event("input", { bubbles: true }));
     if (id(e, "fa-in").value !== "zzz qqq") bad("froya mistake 1", "the box should be frozen while you read");
+    // the explanation has a five second window, shown as a bar that drains
+    const rv = id(e, "fa-rv"), barW = el => { const m = /scaleX\(([\d.]+)\)/.exec(el.style.transform || ""); return m ? parseFloat(m[1]) : 1; };
+    if (!rv || !/Next in 5/.test(text(rv))) bad("froya review", "the explanation should show a 'Next in 5' bar: " + (rv ? text(rv) : "missing"));
+    if (rv && rv.getAttribute("aria-hidden") !== "true") bad("froya review", "the countdown would be read out by a screen reader every second");
+    if (Math.abs(f.F.limit - 5000) > 5 || f.F.paused) bad("froya review", `the review should last 5000 ms and be running (limit ${f.F.limit}, paused ${f.F.paused})`);
+    if (!$(e, ".fa-clock").classList.contains("rest")) bad("froya review", "the question's clock should go dim while the explanation is up");
+    const r0 = barW(id(e, "fa-rbar")); await tick(e.w, 250);
+    if (!(barW(id(e, "fa-rbar")) < r0 - 0.02)) bad("froya review", `the review bar is not draining (${r0} -> ${barW(id(e, "fa-rbar"))})`);
+    f.F.deadline = e.w.performance.now() + 2300; await tick(e.w, 60);
+    if (text(id(e, "fa-rsec")) !== "3" || Math.abs(barW(id(e, "fa-rbar")) - 0.46) > 0.06) bad("froya review", `2.3 s left should read 3 and a bar at about 46%, not ${text(id(e, "fa-rsec"))} and ${barW(id(e, "fa-rbar"))}`);
+    if (id(e, "fa-rv").classList.contains("low")) bad("froya review", "the bar should only pulse in the last second");
+    f.F.deadline = e.w.performance.now() + 900; await tick(e.w, 60);
+    if (!id(e, "fa-rv").classList.contains("low")) bad("froya review", "the bar should pulse in the last second");
+    if (f.F.phase !== "feedback") bad("froya review", "the review ended before its time");
     await next(e);
     if (f.F.phase !== "ask" || id(e, "fa-out").innerHTML !== "" || text(id(e, "fa-go")) !== "Check") bad("froya mistake 1", "Next did not bring the next question");
     if (f.F.cur === qa) bad("froya mistake 1", "a missed question must not come straight back");
+    if (id(e, "fa-rv") || $(e, ".fa-clock").classList.contains("rest")) bad("froya review", "the review bar or the dim clock was left behind after Next");
+    if (Math.abs(barW(id(e, "fa-bar")) - 1) > 0.03) bad("froya review", "the next question should start with a full clock");
 
     // second mistake: the clock runs out
     f.F.deadline = e.w.performance.now() - 5;
@@ -186,8 +213,18 @@ module.exports = async function froyaTests({ boot, go, tick, text, bad, drive })
     if (!/Too slow/.test(text(id(e, "fa-out"))) || !new RegExp(f.F.cur.a[0].split(" ")[0]).test(text(id(e, "fa-out")))) bad("froya timeout", "the box should say Too slow and show the answer: " + text(id(e, "fa-out")).slice(0, 120));
     if (e.d.querySelectorAll("#fa-cracks .crack").length !== 2) bad("froya timeout", "the screen should have 2 cracks");
     if (!id(e, "fa-bar").classList.contains("refill")) bad("froya timeout", "the bar should refill");
-    await next(e);
-    // the 50th answer is not far off, the clock is only 22 seconds or more: it must tick down
+    if (!id(e, "fa-rv")) bad("froya timeout", "a timeout gets the same five second explanation");
+    // left alone, the review runs out by itself: the next question arrives, nothing else is lost
+    {
+      const qb = f.F.cur, idx0 = f.F.idx;
+      f.F.deadline = e.w.performance.now() - 5; await tick(e.w, 80);
+      if (f.F.phase !== "ask" || f.F.cur === qb || f.F.idx !== idx0 + 1) bad("froya review", `the next question did not come by itself (phase ${f.F.phase})`);
+      if (f.F.hearts !== 1 || f.F.mistakes !== 2 || e.d.querySelectorAll("#fa-cracks .crack").length !== 2) bad("froya review", "running out of review time must not cost anything");
+      if (id(e, "fa-out").innerHTML !== "" || id(e, "fa-rv") || text(id(e, "fa-go")) !== "Check") bad("froya review", "the explanation was not cleared");
+      if (e.d.activeElement !== id(e, "fa-in")) bad("froya review", "on a computer the box should have the focus again");
+      if (Math.abs(barW(id(e, "fa-bar")) - 1) > 0.03 || !(f.F.limit >= 19000 && f.F.limit <= 45000)) bad("froya review", `the new question should have a fresh clock (limit ${f.F.limit})`);
+    }
+    // the 50th answer is not far off, the clock is only 19 seconds or more: it must tick down
     const w0 = parseFloat(id(e, "fa-bar").style.transform.replace(/[^0-9.]/g, "")) || 1;
     await tick(e.w, 300);
     const w1 = parseFloat(id(e, "fa-bar").style.transform.replace(/[^0-9.]/g, "")) || 1;
@@ -197,6 +234,7 @@ module.exports = async function froyaTests({ boot, go, tick, text, bad, drive })
     typeIn(e, "zzz qqq"); id(e, "fa-go").click();
     if (e.d.querySelectorAll("#fa-cracks .crack").length !== 3) bad("froya mistake 3", "the screen should have 3 cracks");
     if (f.F.phase !== "dying") bad("froya mistake 3", "phase is " + f.F.phase);
+    if (id(e, "fa-rv")) bad("froya mistake 3", "the mistake that loses gets no explanation window");
     if (e.ls.getItem("bosslock") !== "1" || e.ls.getItem("bossslam") !== "1") bad("froya mistake 3", "the loss must be saved at once");
     await until(e, () => !U(e).run, 3000);
     await tick(e.w, 40);
@@ -216,6 +254,65 @@ module.exports = async function froyaTests({ boot, go, tick, text, bad, drive })
     h.d.getElementById("go") && h.w.__app.S && (() => { const q = h.w.__app.S.cur; const inp = h.d.getElementById("in"); if (inp) { inp.value = q.a[0]; h.d.getElementById("go").click(); } })();
     if (h.ls.getItem("bosslock") !== "1") bad("froya cool-down", "answering one question must not end the cool-down");
     if (e.errors.length) bad("froya fight", e.errors.slice(0, 3).join(" | "));
+  }
+
+  // ---------- the review after a mistake: it runs on its own clock, nothing can hold it, only a hidden page stops it
+  {
+    const hider = e => h => { Object.defineProperty(e.d, "hidden", { configurable: true, get: () => h }); e.d.dispatchEvent(new e.w.Event("visibilitychange")); };
+    // it really waits (shortened to half a second here): not instant, not stuck
+    const a = await boot("settings", { best8: "92" }), hideA = hider(a), nowA = () => a.w.performance.now();
+    await fight(a);
+    const fa = U(a), C = FA(a).CFG;
+    if (C.review !== 5) bad("froya review", "the review should last 5 seconds, it is " + C.review);
+    const t0 = nowA(); C.timeScale = 0.1; await wrong(a); C.timeScale = 1;
+    if (fa.F.phase !== "feedback") bad("froya review", "no explanation after a wrong answer");
+    const came = await until(a, () => fa.F.phase === "ask", 1800), took = nowA() - t0;
+    if (!came || took < 380 || took > 1300) bad("froya review", `the explanation should stay about half a second at this speed, it stayed ${Math.round(took)} ms (moved on: ${came})`);
+    // a hidden page holds the question's clock, and gives back what was left
+    fa.F.deadline = nowA() + 4000; hideA(true); await tick(a.w, 100);
+    if (!fa.F.paused) bad("froya pause", "a hidden page should hold the question's clock");
+    await tick(a.w, 600); hideA(false);
+    const left = fa.F.deadline - nowA();
+    if (left < 3500 || left > 4000) bad("froya pause", `the question's clock lost or gained time while hidden (${Math.round(left)} ms left of 4000)`);
+    if (a.errors.length) bad("froya review", a.errors.slice(0, 3).join(" | "));
+
+    // Next and the end of the review in the same moment advance exactly one question; then a hidden page holds the review too
+    const b = await boot("settings", { best8: "92" }), hideB = hider(b), nowB = () => b.w.performance.now();
+    await fight(b); const fb = U(b);
+    await wrong(b);
+    const idx1 = fb.F.idx; fb.F.deadline = nowB() - 5; id(b, "fa-go").click(); await tick(b.w, 120);
+    if (fb.F.idx !== idx1 + 1 || fb.F.phase !== "ask") bad("froya review", `Next at the very end of the review skipped a question (index ${idx1} -> ${fb.F.idx})`);
+    await wrong(b);                                                // the second and last mistake this fight allows
+    fb.F.deadline = nowB() + 600; hideB(true); await tick(b.w, 100);
+    if (!fb.F.paused) bad("froya pause", "a hidden page should hold the review too");
+    await tick(b.w, 900);
+    if (fb.F.phase !== "feedback") bad("froya pause", "the review ran out while the page was hidden");
+    hideB(false); await tick(b.w, 60);
+    if (fb.F.phase !== "feedback") bad("froya pause", "the review should still have some time left when the page comes back");
+    await until(b, () => fb.F.phase === "ask", 1500);
+    if (fb.F.phase !== "ask") bad("froya pause", "the review never finished after the page came back");
+    if (b.errors.length) bad("froya review", b.errors.slice(0, 3).join(" | "));
+
+    // a right answer given while the page goes hidden must not start a clock nobody can see
+    const g = await boot("settings", { best8: "92" }), hideG = h => { Object.defineProperty(g.d, "hidden", { configurable: true, get: () => h }); g.d.dispatchEvent(new g.w.Event("visibilitychange")); };
+    await fight(g); const fg = U(g); FA(g).CFG.fast = false;        // real waits again: the next question comes 800 ms after the answer
+    await right(g); hideG(true); await tick(g.w, 1100);
+    if (fg.F.phase !== "ask" || !fg.F.paused) bad("froya pause", "the next question started its clock while the page was hidden");
+    hideG(false);
+    if (Math.abs(fg.F.deadline - g.w.performance.now() - fg.F.limit) > 60) bad("froya pause", "the next question should have its whole clock when the page comes back");
+
+    // a phone cannot open its keyboard from a timer, so the box is left alone when the review ends by itself, and focused by a tap on Next
+    const p = await boot("settings", { best8: "92" });
+    p.w.matchMedia = q => ({ matches: /pointer: coarse/.test(q) });
+    await fight(p); const fp = U(p);
+    await wrong(p);
+    if (p.d.activeElement === id(p, "fa-in")) bad("froya phone review", "the keyboard should close for the explanation");
+    fp.F.deadline = p.w.performance.now() - 5; await tick(p.w, 80);
+    if (fp.F.phase !== "ask") bad("froya phone review", "the review did not end by itself on a phone");
+    if (p.d.activeElement === id(p, "fa-in")) bad("froya phone review", "focusing the box from a timer shows a box without a keyboard on an iPhone; it must wait for a tap");
+    await wrong(p); await next(p);
+    if (p.d.activeElement !== id(p, "fa-in")) bad("froya phone review", "tapping Next should open the keyboard again");
+    if (p.errors.length) bad("froya phone review", p.errors.slice(0, 3).join(" | "));
   }
 
   // ---------- leaving in the middle of the fight, and reloading in the middle
@@ -303,6 +400,7 @@ module.exports = async function froyaTests({ boot, go, tick, text, bad, drive })
     const e = await boot("settings", { best8: "92", "opt-calm": "1" });
     await fight(e); await wrong(e);
     if (!$(e, "#fa-cracks .crack")) bad("froya calm", "the crack should still be drawn");
+    if (!$(e, "#fa-rv") || U(e).F.limit !== 5000) bad("froya calm", "the review bar belongs to Calm mode too: it is a clock, not an animation");
     if ($(e, ".fa-flash") || /fa-shake/.test($(e, "main").className)) bad("froya calm", "no flash or shake in calm mode");
     if (e.errors.length) bad("froya calm", e.errors.slice(0, 3).join(" | "));
 

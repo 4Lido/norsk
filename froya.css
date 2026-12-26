@@ -108,7 +108,8 @@ body.froya main.wrap{padding-top:18px;padding-bottom:56px}
 
 /* the clock */
 .fa-fight{margin-top:16px}
-.fa-clock{display:flex;align-items:center;gap:12px}
+.fa-clock{display:flex;align-items:center;gap:12px;transition:opacity .25s}
+.fa-clock.rest{opacity:.38}          /* the question's clock is done: the bar inside the explanation is the one that matters now */
 .fa-time{flex:1;height:8px;border-radius:99px;background:var(--w3)}
 .fa-time i{display:block;height:100%;border-radius:99px;background:var(--w);transform-origin:left center;box-shadow:0 0 14px rgba(255,255,255,.6)}
 .fa-time i.refill{transition:transform .4s ease-out}
@@ -139,6 +140,13 @@ body.froya main.wrap{padding-top:18px;padding-bottom:56px}
 .fa-fb .why{color:var(--w)}
 .fa-fb details{margin-top:6px;color:var(--w2)}
 .fa-fb summary{cursor:pointer;color:var(--w2)}
+/* the review window: the explanation stays up for a few seconds and then the next question comes by itself */
+.fa-rv{display:flex;align-items:center;gap:12px;margin:0 0 12px}
+.fa-rt{flex:1;height:5px;border-radius:99px;background:var(--w3)}
+.fa-rt i{display:block;height:100%;border-radius:99px;background:var(--w);transform-origin:left center;box-shadow:0 0 10px rgba(255,255,255,.55)}
+.fa-rv.low .fa-rt i{animation:fa-low .5s ease-in-out infinite alternate}
+.fa-rs{flex:none;font:600 13.5px/1 var(--ui);color:var(--w2);white-space:nowrap}
+.fa-rs b{display:inline-block;min-width:.75em;text-align:right;font-weight:700;color:var(--w);font-variant-numeric:tabular-nums}
 
 /* hits, shakes, cracks */
 .fa-shake1{animation:fa-s1 .38s linear}

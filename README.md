@@ -50,7 +50,7 @@ Only one answer should be right. A "Fix the sentence" question that needs a miss
 node tools/validate.js     # structure, duplicate prompts, vocabulary coverage, word order
 node tools/fuzz.js         # throws wrong answers at the explainer
 npm i jsdom && node tools/sim.js   # plays every stage of every lesson in a fake browser
-ONLY=froya node tools/sim.js       # just the tests for the secret extra (about 5 seconds, they live in tools/froya-tests.js)
+ONLY=froya node tools/sim.js       # just the tests for the secret extra (about 10 seconds, they live in tools/froya-tests.js)
 ```
 
 ## Going back
