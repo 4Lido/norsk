@@ -124,6 +124,8 @@ async function drive(env, label, opts = {}) {
     else if (w.__app.S.cur && mood() !== "idle") bad(label, "cat did not return to idle after Next: " + mood());
   }
   if (st.steps >= 4000) bad(label, "did not finish");
+  await tick(w, 1);   // let the page settle, as a browser does between taps
+  if (d.body.classList.contains("typing")) bad(label, "tab bar still hidden on the result screen");
   return st;
 }
 
@@ -443,6 +445,32 @@ async function driveSlips(env, slips, onWrong, onStep) {
   if (env.d.querySelectorAll(".lnotes > details").length !== 9) bad("grammar", "lesson details");
   if (BADTEXT.test(gt)) bad("grammar", "bad text: " + (gt.match(BADTEXT) || [])[0]);
   env.d.querySelector("#refnav .chip").click();
+
+  // ---- phone tab bar: hidden while a text box is focused, and never stuck hidden once that box is gone.
+  // Safari (and jsdom) send no focusout when the focused box is removed from the page. That used to leave the bar
+  // hidden on every page after you left a lesson in the middle of a question.
+  {
+    const typing = e => e.d.body.classList.contains("typing");
+    const e = await boot("lesson-3-trial", { best3: "95" });
+    if (typing(e)) bad("tab bar", "hidden on the trial intro, where nothing is being typed");
+    e.d.getElementById("go").click(); await tick(e.w, 5);
+    if (!e.d.activeElement || e.d.activeElement.id !== "in") bad("tab bar", "setup: the question's typing box is not focused");
+    else if (!typing(e)) bad("tab bar", "should hide while the typing box is focused");
+    for (const hash of ["lesson-3", "", "review", "vocab", "grammar"]) {   // leave mid-question, then visit the main pages
+      await go(e, hash);
+      if (typing(e)) bad("tab bar", `stuck hidden on #${hash || "lessons"} after leaving a run mid-question`);
+    }
+    // a text box on a normal page (the vocabulary search) hides the bar, and leaving the page brings it back
+    await go(e, "vocab");
+    const search = e.d.querySelector("#page input");
+    if (search) {
+      search.focus(); await tick(e.w, 5);
+      if (!typing(e)) bad("tab bar", "should hide while the vocabulary search box is focused");
+      await go(e, "grammar");
+      if (typing(e)) bad("tab bar", "stuck hidden after leaving the vocabulary search with the box focused");
+    }
+    if (e.errors.length) bad("tab bar", e.errors.join(" | "));
+  }
 
   // ---- reset, fresh storage compat: old keys only
   await go(env, "");

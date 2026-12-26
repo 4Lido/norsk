@@ -549,8 +549,15 @@
   }
 
   // ---------- keyboard on phones: hide the tab bar while typing ----------
-  document.addEventListener("focusin", e => document.body.classList.toggle("typing", /^(INPUT|TEXTAREA)$/.test(e.target.tagName)));
-  document.addEventListener("focusout", () => setTimeout(() => { if (!/^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName)) document.body.classList.remove("typing"); }, 50));
+  // The bar hides while a text box has focus. The state is always read from what is really focused, and read again
+  // whenever the page content changes, because Safari sends no "focus left" event when the focused box is removed
+  // from the page. Waiting for that event used to leave the bar stuck hidden after leaving a lesson mid-question.
+  const isField = el => !!el && /^(INPUT|TEXTAREA)$/.test(el.tagName);
+  const syncTyping = () => document.body.classList.toggle("typing", isField(document.activeElement));
+  document.addEventListener("focusin", syncTyping);
+  document.addEventListener("focusout", () => setTimeout(syncTyping, 50));
+  new MutationObserver(syncTyping).observe(page, { childList: true, subtree: true });
+  window.addEventListener("pageshow", syncTyping);
 
   // ---------- public API for pages.js ----------
   window.NORSK = { LES, TITLES, BLURBS, ALLQ, HOME, routes, store, best, trialBest, trialOpen, done, partDone, getM, addM, delM, mix, pick, esc, clean, pic, setMood, render, setNav, startSession, noteHtml, allOf, markable, home, lessonPage, started, rereadHtml, STAGE_NAME, route };
