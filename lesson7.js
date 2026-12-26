@@ -149,7 +149,7 @@
          [N + "I always eat pizza.", "jeg spiser alltid pizza"], [N + "She often drinks coffee.", "hun drikker ofte kaffe"], [N + "He never eats fish.", "han spiser aldri fisk"], [N + "I also like pizza.", "jeg liker også pizza"], [N + "We only have two cats.", "vi har bare to katter"],
          [N + "I speak a little Norwegian.", "jeg snakker litt norsk"], [N + "Do you often eat pizza?", "spiser du ofte pizza"], [N + "Do you always drink coffee?", "drikker du alltid kaffe"], [N + "They never sleep.", "de sover aldri"],
          [E + "Jeg leser ofte", "i often read|i read often"], [E + "Han er alltid trøtt", "he is always tired"], [E + "Hun jobber også hjemme", "she also works at home|she works at home too|she is also working at home|she is working at home too"],
-         ["Fix the sentence: Jeg aldri spiser fisk.", "jeg spiser aldri fisk", "", "The verb must be second, so aldri goes after it."], ["Fix the sentence: Han spiser ikke aldri pizza.", "han spiser aldri pizza", "", "Aldri already means not ever, so ikke is not needed."]]),
+         ["Fix the sentence: Jeg aldri spiser fisk.", "jeg spiser aldri fisk", "", "The verb must be second, so aldri goes after it."], ["Fix the sentence (you mean “never”): Han spiser ikke aldri pizza.", "han spiser aldri pizza", "", "Aldri already means not ever, so ikke is not needed."]]),
 
       part("When? Hver dag, i dag, i morgen",
         "<p>Time words can go at the end of a sentence, or at the beginning. If you put one first, the <b>verb stays second</b> and the subject moves behind it. You saw this rule in Lesson 5.</p>" +

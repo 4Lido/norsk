@@ -28,7 +28,7 @@
   ];
   const challenge = [
     ...L(D.map(([n,e]) => [N + e, n])),
-    ...L([["Fix the sentence: Jeg glad.","jeg er glad"],["Fix the sentence: Hun trøtt.","hun er trøtt"],["Fix the sentence: Du en bil.","du har en bil"],["Fix the sentence: Vi i Norge.","vi er i norge"]])
+    ...L([["Fix the sentence: Jeg glad.","jeg er glad"],["Fix the sentence: Hun trøtt.","hun er trøtt"],["Fix the sentence (you mean “You have a car”): Du en bil.","du har en bil"],["Fix the sentence (you mean “We are in Norway”): Vi i Norge.","vi er i norge"]])
   ];
 
   window.LESSON1 = {

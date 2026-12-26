@@ -38,6 +38,8 @@ A lesson is `window.LESSONn = { learn: [...], practice: [...], challenge: [...] 
 
 Keep new Norwegian inside the words in `vocab.js`, then run the checks.
 
+Only one answer should be right. A "Fix the sentence" question that needs a missing word, or has two possible fixes, must say what is meant, for example `Fix the sentence (you mean “We are in Norway”): Vi i Norge.` Otherwise a correct answer such as “vi bor i Norge” gets marked wrong with no way to know why.
+
 ## Checks
 
 ```
