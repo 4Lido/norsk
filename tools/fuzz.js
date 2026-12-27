@@ -38,6 +38,37 @@ for (let n = 0; n <= 8; n++) {
     }
   }
 }
-console.log(`${total} wrong answers tried, ${errors} errors, ${empty} with no explanation, ${generic} generic`);
+// Known cases: a few wrong answers have one specific explanation that has to keep showing up (or keep staying away).
+const allQs = [];
+for (let n = 0; n <= 8; n++) { const L = window["LESSON" + n]; allQs.push(...[...L.learn.flatMap(p => p.qs), ...L.practice, ...L.challenge]); }
+const WILLHAVE = /^“vil ha” means “want”.*not “will have”\.$/;
+const CASES = [
+  // [question starts with, typed, "line" = some line must match the regex / "none" = no line may match it / "accepted", regex, topic]
+  ["Translate to English: Jeg vil ha en katt", "i will have a cat", "line", WILLHAVE, [2, 3]],
+  ["Translate to English: Jeg vil ha en katt", "i'll have a cat", "line", WILLHAVE, [2, 3]],
+  ["Translate to English: Jeg vil ha en katt", "ill have a cat", "line", WILLHAVE, [2, 3]],
+  ["Translate to English: Barnet vil ha et eple", "the child will have an apple", "line", WILLHAVE, [2, 3]],
+  ["Translate to English: Ola vil ha pizza", "ola will have pizza", "line", WILLHAVE, [2, 3]],
+  ["Translate to English: Jeg vil ha en katt", "i want a cat", "accepted"],
+  ["Translate to English: Jeg vil ha en katt", "i want to have a cat", "accepted"],
+  ["Translate to English: Jeg vil ha en katt", "i want have a cat", "none", /not in the Norwegian sentence/],
+  ["Translate to English: Jeg vil sove.", "i will sleep", "accepted"],
+  ["Translate to English: Du vil ikke spise fisk", "you will not eat fish", "accepted"],
+  ["Translate to English: Jeg vil sove.", "i will eat", "none", /vil ha/],
+];
+for (const [start, typed, kind, re, topic] of CASES) {
+  const q = allQs.find(x => x.q.startsWith(start));
+  if (!q) { errors++; console.log("CASE: no question starts with", start); continue; }
+  const ex = E.explain(q, typed);
+  const lines = ex.lines.map(l => l.replace(/<[^>]+>/g, ""));
+  let why = "";
+  if (kind === "accepted" && !E.isCorrect(q, typed)) why = "should be accepted";
+  if (kind !== "accepted" && E.isCorrect(q, typed)) why = "should not be accepted";
+  if (kind === "line" && !lines.some(l => re.test(l))) why = "expected line missing, got: " + JSON.stringify(lines);
+  if (kind === "line" && !why && JSON.stringify(ex.topic) !== JSON.stringify(topic)) why = "wrong re-read topic: " + JSON.stringify(ex.topic);
+  if (kind === "none" && lines.some(l => re.test(l))) why = "unwanted line: " + JSON.stringify(lines);
+  if (why) { errors++; console.log("CASE FAILED:", start, "|", typed, "|", why); }
+}
+console.log(`${total} wrong answers tried, ${errors} errors, ${empty} with no explanation, ${generic} generic, ${CASES.length} known cases checked`);
 [...samples.entries()].sort((a, b) => b[1] - a[1]).slice(0, 25).forEach(([k, v]) => console.log(String(v).padStart(5), k));
 if (errors || empty) process.exitCode = 1;

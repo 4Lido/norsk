@@ -306,6 +306,9 @@
       const o = pr[0];
       push(`${q2(u[o.u])} is ${EN_PRON[u[o.u]]} in Norwegian. This sentence has ${q2(b[o.b])}, which is ${EN_PRON[b[o.b]]}.`, [1, 0]);
     }
+    // "vil ha" is the set phrase for wanting a thing, so "will have" is a trap
+    const vilHa = PROMPT.some((t, i) => t === "vil" && (PROMPT[i + 1] === "ha" || (PROMPT[i + 1] === "ikke" && PROMPT[i + 2] === "ha")));
+    if (vilHa && !b.includes("will") && u.some(t => /^(will|ill)$|'ll$/.test(t))) push(`${q2("vil ha")} means “want” (you want a thing), not “will have”.`, [2, 3]);
     const negB = b.some(t => /^(not|never|no|cannot|can't|don't|doesn't|isn't|aren't|won't)$/.test(t));
     const negU = u.some(t => /^(not|never|no|cannot|can't|don't|doesn't|isn't|aren't|won't)$/.test(t));
     if (negB && !negU) push(`The Norwegian sentence is negative (${q2("ikke")} or ${q2("aldri")}), so your English needs “not” or “never”.`, [2, 0]);
@@ -324,7 +327,7 @@
       if (L.length >= 2) break;
       const FN = ["the", "a", "an", "do", "does", "is", "are", "am", "will", "to", "of", "that", "it", "there"];
       if (o.t === "ins" && !FN.includes(b[o.b])) push(`You left out ${q2(b[o.b])}.`);
-      else if (o.t === "del" && !FN.includes(u[o.u])) push(`${q2(u[o.u])} is not in the Norwegian sentence.`);
+      else if (o.t === "del" && !FN.includes(u[o.u]) && !(u[o.u] === "have" && PROMPT.includes("ha"))) push(`${q2(u[o.u])} is not in the Norwegian sentence.`);
     }
     res.gloss = "prompt";
   }

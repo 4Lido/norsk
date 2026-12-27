@@ -76,6 +76,10 @@ lessons.forEach((L, n) => {
         for (const x of tw.en) for (const y of tw.en)
           if (x !== y && q.a.some(a => new RegExp("\\b" + x + "\\b").test(a)) && !q.a.some(a => new RegExp("\\b" + y + "\\b").test(a)))
             bad(n, `accepts "${x}" but not "${y}": ${q.q}`);
+      // "vil ha" is the set phrase for wanting a thing: no question may accept "will have" for it
+      // (the wrong-answer popup tells people exactly that)
+      if (nor.some((w, i) => w === "vil" && (nor[i + 1] === "ha" || (nor[i + 1] === "ikke" && nor[i + 2] === "ha"))) && q.a.some(a => /\bwill\b|'ll\b/i.test(a)))
+        bad(n, `"vil ha" means "want", but this question accepts "will": ${q.q}`);
     }
     // grammar patterns in Norwegian answers
     if (!/^Translate to English: /.test(q.q) && !q.o) {
