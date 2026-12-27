@@ -105,10 +105,52 @@
   const savedFocus = () => { const v = store.json(K.focus, null); return FOCI[v] ? v : "mix"; };
   const bestOf = v => store.num(K.best(v));
 
+  // ---------- Frøya's own pictures (optional) ----------
+  // cat-body.png is her body without the head: the head is put at the top, in the middle. log.png is the log she sits on, in the middle under her.
+  // Both are looked for when the start screen opens, and used when they are there and a sensible size. Without them the game makes a log
+  // itself and her head peeks over it. Her feet sink SEAT drawn pixels into the top of the log.
+  const ART = { body: null, log: null, probed: false }, SEAT = 4;
+  const ART_FILES = { body: ["cat-body.png", 48, 160, 48, 160], log: ["log.png", 8, 240, 4, 80] };       // file, then smallest and largest width and height
+  function probeArt() {
+    if (ART.probed || typeof Image !== "function") return;
+    ART.probed = true;
+    Object.keys(ART_FILES).forEach(k => {
+      const f = ART_FILES[k], im = new Image();
+      im.onload = () => {
+        const w = im.naturalWidth, h = im.naturalHeight;
+        if (w >= f[1] && w <= f[2] && h >= f[3] && h <= f[4]) ART[k] = { w, h };
+        else if (window.console) console.warn(f[0] + " is " + w + " by " + h + " pixels, which Flyt cannot use (width " + f[1] + " to " + f[2] + ", height " + f[3] + " to " + f[4] + ")");
+      };
+      im.src = f[0];
+    });
+  }
+  // How big to draw her: 2 screen pixels per drawn pixel when the card still has room above her, otherwise 1 (whole numbers keep pixel art sharp).
+  // The river gets as tall as she needs. m: the room for the card, the river's usual height, the card's smallest height, and the body and log heights.
+  function artScale(m) {
+    const total = u => (m.bodyH + m.logH - SEAT) * u + 14;                 // her, her log, and a little room for the bobbing
+    for (const u of [2, 1]) {
+      const riv = Math.max(m.riv0, total(u));
+      if (u === 1 || m.room - (riv - m.riv0) >= m.card + 24) return { u, riv };
+    }
+  }
+  function fitArt(r) {
+    const A = r.art, froya = r.el && $("#fl-froya", r.el);
+    if (!A || !A.body || !froya || r.state === "over") return;
+    r.el.style.removeProperty("--riv");
+    const num = (v, d) => { const n = parseFloat(v); return n === n ? n : d; };
+    const cs = getComputedStyle(r.el), st = getComputedStyle(r.stage);
+    const f = artScale({
+      bodyH: A.body.h, logH: A.log ? A.log.h : 12, riv0: num(cs.getPropertyValue("--riv"), 112),
+      room: r.stage.clientHeight - num(st.paddingTop, 0) - num(st.paddingBottom, 0), card: num(getComputedStyle(r.card_el).minHeight, 150)
+    });
+    froya.style.setProperty("--u", String(f.u));
+    if (f.riv > num(cs.getPropertyValue("--riv"), 112)) r.el.style.setProperty("--riv", f.riv + "px");
+  }
+
   // ---------- the start screen ----------
   const waves = n => `<svg class="fs-w" viewBox="0 0 40 24" aria-hidden="true">${[0, 1, 2].slice(0, n).map(i => `<path d="M2 ${7 + i * 6.5}q4.5-5 9 0t9 0 9 0 9 0"/>`).join("")}</svg>`;
   function setup(pre) {
-    stop();
+    stop(); probeArt();
     const have = lessonsHere();
     const S = { sel: (pre || savedSel()).filter(n => have.indexOf(n) >= 0), vibe: savedVibe(), focus: savedFocus() };
     if (!S.sel.length) S.sel = [0];
@@ -194,6 +236,7 @@
   // ---------- one game ----------
   let run = null;
   const heartSvg = on => `<svg class="h${on ? "" : " lost"}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.6C5 15.9 2.5 12.4 2.5 8.9c0-2.5 1.9-4.4 4.3-4.4 1.9 0 3.8 1 5.2 3.1 1.4-2.1 3.3-3.1 5.2-3.1 2.4 0 4.3 1.9 4.3 4.4 0 3.5-2.5 7-9.5 11.7z"/></svg>`;
+  const crossSvg = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
   const speakerSvg = `<svg viewBox="0 0 24 24" aria-hidden="true"><path class="s-body" d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path class="s-on" d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12"/><path class="s-off" d="M16 9.5l5 5M21 9.5l-5 5"/></svg>`;
   const sizeCls = (len, a, b) => (len <= a ? "s1" : len <= b ? "s2" : "s3");
   const later = (fn, ms) => {
@@ -204,7 +247,7 @@
   const cancel = id => { clearTimeout(id); if (run) run.timers = run.timers.filter(x => x !== id); };
 
   function start(cfg) {
-    stop();
+    stop(); probeArt();
     const deck = FC.deck(core(), cfg.sel, cfg.focus, { mistakes: new Set(N.getM()) });
     if (!deck.size || deck.size < CFG.minCards) return setup(cfg.sel);
     audio();                                                      // made inside the tap that started the game, so the browser allows sound
@@ -221,6 +264,8 @@
   const shell = () => ["header.top", "main", "nav.tabbar"].map(s => $(s)).filter(Boolean);
   function mount() {
     const r = run, T = tiles();
+    const A = r.art = { body: ART.body, log: ART.log };
+    const vars = [A.body ? `--bw:${A.body.w};--bh:${A.body.h};--hx:${Math.floor((A.body.w - 48) / 2)}` : "", A.log ? `--lw:${A.log.w};--lh:${A.log.h}` : ""].filter(Boolean).join(";");
     const el = document.createElement("div");
     el.id = "flyt"; el.className = "fl"; el.dataset.vibe = r.vibe; el.tabIndex = -1; el.setAttribute("role", "application"); el.setAttribute("aria-label", "Flyt");
     el.innerHTML = `<div class="fl-sky"></div>
@@ -229,7 +274,7 @@
       <div class="fl-shade"></div>
       <div class="fl-ui">
         <div class="fl-hud">
-          <button class="fl-btn" id="fl-x" aria-label="End this run" title="End this run (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+          <button class="fl-btn" id="fl-x" aria-label="End this run" title="End this run (Esc)">${crossSvg}</button>
           <div class="fl-hearts" id="fl-hearts" aria-label="Lives"></div>
           <div class="fl-sc" id="fl-sc"><b id="fl-score">0</b><small id="fl-combo"></small></div>
           <button class="fl-btn" id="fl-snd" aria-label="Sound" title="Sound (M)">${speakerSvg}</button>
@@ -239,7 +284,7 @@
           <div class="fl-card" id="fl-card"><span class="g" aria-hidden="true">×5</span><div class="k"></div><div class="p"></div></div>
           <div class="fl-note" id="fl-note" role="status" aria-live="polite"></div>
         </div>
-        <div class="fl-river"><div class="fl-froya" id="fl-froya"><span class="fl-cat" id="fl-cat">${pic("cat", "idle", 96)}</span><span class="fl-log"></span></div></div>
+        <div class="fl-river"><div class="fl-froya${A.body ? " has-body" : ""}" id="fl-froya"${vars ? ` style="${vars}"` : ""}><span class="fl-seat">${A.body ? `<img class="fl-body px" src="cat-body.png" alt="">` : ""}<span class="fl-cat" id="fl-cat">${pic("cat", "idle", 96)}</span></span>${A.log ? `<img class="fl-logimg px" src="log.png" alt="">` : `<span class="fl-log"></span>`}</div></div>
         <div class="fl-pads">
           <button class="fl-pad L" data-side="L" aria-keyshortcuts="ArrowLeft A 1"><span class="fl-kbd" aria-hidden="true">←</span><span class="t"></span></button>
           <button class="fl-pad R" data-side="R" aria-keyshortcuts="ArrowRight D 2"><span class="fl-kbd" aria-hidden="true">→</span><span class="t"></span></button>
@@ -255,6 +300,8 @@
     r.pads = { L: $(".fl-pad.L", el), R: $(".fl-pad.R", el) }; r.catEl = $("#fl-cat", el); r.stage = $("#fl-stage", el);
     r.lay = {}; $$(".fl-lay", el).forEach(e => { const k = e.dataset.k; r.lay[k] = e; r.off[k] = Math.random() * T[k].w; e.style.backgroundImage = T[k].img; });
     paintHearts(); paintSound(); applyScene(0, true); paintScore(false);
+    r.onFit = () => fitArt(r); fitArt(r);
+    if (A.body) window.addEventListener("resize", r.onFit);
     // input
     r.onKey = onKey; r.onHash = () => stop(); r.onVis = onVis;
     document.addEventListener("keydown", r.onKey, true); window.addEventListener("hashchange", r.onHash); document.addEventListener("visibilitychange", r.onVis);
@@ -271,6 +318,7 @@
     if (r.raf && window.cancelAnimationFrame) cancelAnimationFrame(r.raf);
     document.removeEventListener("keydown", r.onKey, true); window.removeEventListener("hashchange", r.onHash); document.removeEventListener("visibilitychange", r.onVis);
     if (r.onSize) window.removeEventListener("resize", r.onSize);
+    if (r.onFit) window.removeEventListener("resize", r.onFit);
     if (r.el && r.el.parentNode) r.el.parentNode.removeChild(r.el);
     document.body.classList.remove("flyt"); document.documentElement.classList.remove("fl-lock");
     shell().forEach(s => { s.inert = false; });
@@ -437,6 +485,7 @@
     if (b.id === "fl-resume") return resume();
     if (b.id === "fl-again") return start(r.cfg);
     if (b.id === "fl-setup") { const sel = r.cfg.sel; return setup(sel); }
+    if (b.id === "fl-home" || b.id === "fl-menu") return toMenu();
     if (b.id === "fl-review") { stop(); location.hash = "#review-mistakes"; return; }
   }
   function onKey(e) {
@@ -486,10 +535,17 @@
     const r = run; if (!r || !r.paused) return;
     const gap = now() - r.pausedAt; r.cardAt += gap; r.lastT = now(); r.paused = false; $("#fl-pause", r.el).hidden = true;
   }
+  // the cross and Esc: in a run they end it (the results show how it went), on the results they leave Flyt for the front page
   function leave() {
     const r = run; if (!r) return;
-    if (r.state === "over" || r.cards === 0) { const sel = r.cfg.sel; return setup(sel); }
+    if (r.state === "over") return toMenu();
+    if (r.cards === 0) { const sel = r.cfg.sel; return setup(sel); }
     end("left");
+  }
+  // the front page, the same place the NORSK link at the top of every page goes to
+  function toMenu() {
+    stop();
+    if (location.hash.replace(/^#\/?/, "")) location.hash = ""; else N.route();
   }
 
   // ---------- the end of a run ----------
@@ -506,14 +562,16 @@
     mood(acc >= 90 ? "proud" : acc >= 70 ? "happy" : "disappointed", 0);
     const seen = r.missed.slice(0, 6);
     const list = seen.length ? `<div class="fl-miss"><h3>Worth another look</h3><ul>${seen.map(c => `<li><b>${esc(c.flash)}</b><span>${c.why}</span></li>`).join("")}</ul>${r.missed.length > seen.length ? `<p class="muted">and ${r.missed.length - seen.length} more, saved to Review.</p>` : `<p class="muted">Saved to Review, so you can type them later.</p>`}</div>` : (r.cards ? `<p class="fl-clean">Not a single miss. Try a faster pace.</p>` : "");
-    const ui = $(".fl-ui", r.el);
-    ui.innerHTML = `<div class="fl-res" tabindex="-1">
+    const ui = $(".fl-ui", r.el), review = r.missed.length || N.getM().length;
+    ui.innerHTML = `<div class="fl-hud fl-res-hud"><button class="fl-btn" id="fl-home" aria-label="Main menu" title="Main menu (Esc)">${crossSvg}</button></div>
+      <div class="fl-res" tabindex="-1">
       <div class="fl-res-cat" id="fl-cat">${pic("cat", r.mood, 96)}</div>
       <h2 class="fl-res-h" lang="nb">${head[0]}</h2><p class="fl-res-line">${esc(head[1])}</p>
       <div class="fl-res-score"><b>${fmt(r.score)}</b>${r.isBest ? `<span class="new">New best</span>` : prev ? `<span>Best ${fmt(prev)}</span>` : ""}</div>
       <dl class="fl-stats"><div><dt>Right</dt><dd>${acc}%</dd></div><div><dt>Longest streak</dt><dd>${r.longest}</dd></div><div><dt>Cards</dt><dd>${r.cards}</dd></div></dl>
       ${list}
-      <div class="fl-res-act"><button class="btn" id="fl-again">Go again</button><button class="btn ghost" id="fl-setup">Change setup</button>${r.missed.length || N.getM().length ? `<button class="btn ghost" id="fl-review">Review my mistakes</button>` : ""}</div>
+      ${review ? `<p class="fl-more"><button class="fl-link" id="fl-review">Review my mistakes</button></p>` : ""}
+      <div class="fl-res-act"><button class="btn" id="fl-again">Go again</button><button class="btn ghost" id="fl-setup">Change setup</button><button class="btn ghost" id="fl-menu">Main menu</button></div>
     </div>`;
     r.catEl = $("#fl-cat", r.el);
     // when the results are taller than the screen the buttons stay at the bottom, so "Go again" is never out of reach
@@ -526,6 +584,6 @@
   N.routes.push([/^flyt(?:-([0-8](?:-[0-8])*))?$/, m => setup(m[1] ? m[1].split("-").map(Number) : null), "flyt"]);
   N.flyt = {
     CFG, VIBES, FOCI, SCENES, K,
-    _: { get run() { return run; }, core, start, stop, setup, choose, proceed, end, frame, now, savedSel, tiles }
+    _: { get run() { return run; }, core, start, stop, setup, choose, proceed, end, frame, now, savedSel, tiles, ART, artScale, probeArt }
   };
 })();

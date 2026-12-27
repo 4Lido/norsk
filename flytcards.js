@@ -346,47 +346,62 @@
   const count = (core, sel, focus) => { const c = { total: 0 }; seedsFor(core, sel, focus).forEach(s => { c.total++; c[s.fam] = (c[s.fam] || 0) + 1; }); return c; };
 
   // ---------- a deck: a never-ending, shuffled supply of cards ----------
-  // Nothing repeats until everything has been seen, the same sentence never comes twice in a row, a missed card
-  // comes back a few cards later, and the right answer is on the left or the right at random (never more than three times in a row).
-  function deck(core, sel, focus, o) {
+  // The cards are dealt in shuffled rounds, and when a round is used up the next one starts, so a run never runs dry.
+  // Nothing repeats until everything has been seen. The same sentence is kept apart from itself by up to 8 cards (never more than
+  // half of the sentences there are, so a very small set still keeps moving). A missed card comes back a few cards later.
+  // The right answer is on the left or the right at random, never more than three times in a row.
+  // dealer() is only the dealing: it is given the seeds and the function that turns a seed into a card.
+  function dealer(seeds, makeCard, o) {
     o = o || {};
-    const seeds = seedsFor(core, sel, focus), mistakes = o.mistakes || new Set(), recent = [], sides = [];
-    let bag = [];
+    const mistakes = o.mistakes || new Set(), recent = [], sides = [];
+    const gap = Math.min(8, Math.floor(new Set(seeds.map(s => s.base)).size / 2));
+    let bag = [], lastSeed = null;
     const srcKeys = s => s.q ? [s.q.q] : s.p ? [s.p.qN, s.p.qE].filter(Boolean).map(q => q.q) : [];
     const weighted = () => seeds.map(s => ({ s, k: Math.pow(R(), 1 / (s.w * (srcKeys(s).some(k => mistakes.has(k)) ? 3 : 1))) })).sort((a, b) => b.k - a.k).map(x => x.s);
+    // a card that was just missed may come back sooner than its sentence otherwise could, but never as the very next card
+    const ready = s => (s.retry ? s !== lastSeed : recent.indexOf(s.base) < 0);
+    // a new shuffle of whatever is not already waiting in the bag (and not the one card being put back by hand)
+    const fresh = skip => { const have = new Set(bag); return weighted().filter(s => s !== skip && !have.has(s)); };
     const side = () => {
       const last = sides.slice(-3);
       const side = last.length === 3 && last.every(x => x === last[0]) ? (last[0] === "L" ? "R" : "L") : (R() < 0.5 ? "L" : "R");
       sides.push(side); return side;
     };
+    const take = s => {
+      s.retry = false;
+      const c = makeCard(s); if (!c) return null;
+      recent.push(s.base); if (recent.length > gap) recent.shift();
+      lastSeed = s;
+      c.goodSide = side();
+      c.gold = R() < 0.1;
+      return c;
+    };
     return {
       size: seeds.length,
       next() {
         if (!seeds.length) return null;
-        for (let tries = 0; tries < seeds.length * 2 + 30; tries++) {
+        for (let tries = 0; tries < seeds.length * 3 + 30; tries++) {
           if (!bag.length) bag = weighted();
-          let i = 0;
-          if (seeds.length > 14) {
-            i = -1;
-            for (let k = 0; k < bag.length; k++) if (bag[k].retry || recent.indexOf(bag[k].base) < 0) { i = k; break; }
-            if (i < 0) { bag = bag.concat(weighted()); continue; }          // all that is left was seen a moment ago: start another round behind it
-          }
-          const s = bag.splice(i, 1)[0];
-          s.retry = false;
-          const c = make(core, s);
-          if (!c) continue;
-          recent.push(s.base); if (recent.length > 8) recent.shift();
-          c.goodSide = side();
-          c.gold = R() < 0.1;
-          return c;
+          let i = -1;
+          for (let k = 0; k < bag.length; k++) if (ready(bag[k])) { i = k; break; }
+          if (i < 0) { bag = bag.concat(fresh()); continue; }          // all that is left was seen a moment ago: the next round starts behind it
+          const c = take(bag.splice(i, 1)[0]);
+          if (c) return c;
         }
+        const rest = weighted();                                        // last resort: any seed that can make a card, however lately its sentence came
+        for (let k = 0; k < rest.length; k++) { const c = take(rest[k]); if (c) return c; }
         return null;
       },
-      // a missed card returns in a few cards
-      again(card) { const s = card.seed; s.retry = true; bag.splice(Math.min(bag.length, 4 + Math.floor(R() * 4)), 0, s); },
+      // a missed card returns in a few cards (at the end of a round the next round is started first, so it cannot come straight back)
+      again(card) {
+        const s = card.seed; s.retry = true;
+        if (bag.length < 8) bag = bag.concat(fresh(s));
+        bag.splice(Math.min(bag.length, 4 + Math.floor(R() * 4)), 0, s);
+      },
       peek() { return bag.length; }
     };
   }
+  const deck = (core, sel, focus, o) => dealer(seedsFor(core, sel, focus), s => make(core, s), o);
 
-  window.FLYTCARDS = { build, make, deck, seedsFor, count, show, mutateNo, mutEN, canon, FOCUS, FAM, hasNeg, setRandom: f => { R = f; }, _SYN: SYN, _PROPER: PROPER, _lists: { FIN, BASE, NOUN, NOUNFORMS } };
+  window.FLYTCARDS = { build, make, deck, dealer, seedsFor, count, show, mutateNo, mutEN, canon, FOCUS, FAM, hasNeg, setRandom: f => { R = f; }, _SYN: SYN, _PROPER: PROPER, _lists: { FIN, BASE, NOUN, NOUNFORMS } };
 })();

@@ -245,7 +245,11 @@ module.exports = async function flytTests({ boot, go, tick, text, bad }) {
     if (BADTXT.test(res) || /\bnull\b/.test(text($(e, ".fl-res-score")) + text($(e, ".fl-stats")))) bad("flyt results", "bad text on the results screen: " + res.slice(0, 200));
     const items = $$(e, ".fl-miss li").length;
     if (!items || items > 6) bad("flyt results", "the list of misses is missing or too long: " + items);
-    if (!$(e, "#fl-again") || !$(e, "#fl-setup") || !$(e, "#fl-review")) bad("flyt results", "buttons missing");
+    if (!$(e, "#fl-again") || !$(e, "#fl-setup") || !$(e, "#fl-review") || !$(e, "#fl-menu") || !$(e, "#fl-home")) bad("flyt results", "buttons missing");
+    if (text($(e, "#fl-menu")) !== "Main menu" || $(e, "#fl-home").getAttribute("aria-label") !== "Main menu") bad("flyt results", "the way out should be called Main menu");
+    if ($(e, "#fl-review").closest(".fl-res-act") || !/Review my mistakes/.test(text($(e, "#fl-review")))) bad("flyt results", "Review my mistakes belongs under the list, not among the big buttons");
+    if ($$(e, ".fl-res-act button").map(b => b.id).join() !== "fl-again,fl-setup,fl-menu") bad("flyt results", "the big buttons should be Go again, Change setup, Main menu: " + $$(e, ".fl-res-act button").map(b => b.id).join());
+    if ($(e, ".fl-ui").firstElementChild.id !== "" || $(e, ".fl-ui").firstElementChild.firstElementChild.id !== "fl-home") bad("flyt results", "the cross should come first, in the corner where the game's cross was");
     // the buttons stick to the bottom only when the results are taller than the screen (jsdom has no layout, so the sizes are given)
     const ui = $(e, ".fl-ui");
     Object.defineProperty(ui, "clientHeight", { configurable: true, value: 600 });
@@ -423,13 +427,13 @@ module.exports = async function flytTests({ boot, go, tick, text, bad }) {
     $(e, "#fl-snd").click();
     if (!e.w.NORSK.opt("nosound") || !$(e, "#fl-snd").classList.contains("muted")) bad("flyt keys", "the speaker button should mute");
     $(e, "#fl-snd").click();
-    // Escape twice (or the cross twice) goes from the game, to the results, to the start screen
+    // Escape twice (or the cross twice) goes from the game, to the results, to the front page
     key(e, "Escape");
     if (R(e).state !== "over") bad("flyt keys", "Escape should end the run");
     key(e, "a"); key(e, "ArrowRight");
     if (R(e).log.length > 15) bad("flyt keys", "keys must do nothing on the results screen");
     key(e, "Escape");
-    if (!$(e, ".fs") || R(e)) bad("flyt keys", "Escape twice should end the run and go back to the start screen");
+    if ($(e, ".fs") || !$(e, ".fl-home") || R(e)) bad("flyt keys", "Escape twice should end the run and leave Flyt for the front page");
     clean(e, "flyt keys");
     // the cross ends a run with nothing in it without a results screen
     await begin(e, { vibe: "calm", sel: [0, 1] });
@@ -450,10 +454,12 @@ module.exports = async function flytTests({ boot, go, tick, text, bad }) {
       return live;
     };
     const seen = { window: track(e.w), document: track(e.d) };
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 4; i++) {
+      U(e).ART.body = i === 2 ? { w: 64, h: 80 } : null;   // with her own body picture the game also follows the window size
       await begin(e, { vibe: i === 1 ? "flow" : "calm", sel: [0, 1] });
-      await answer(e, true); key(e, "Escape");            // ends in the results screen, which has its own listener
+      await answer(e, true); if (i !== 3) key(e, "Escape");            // ends in the results screen, which has its own listener (the last one is stopped in the middle of a run)
     }
+    U(e).ART.body = null;
     U(e).stop();
     const left = [];
     Object.keys(seen).forEach(n => seen[n].forEach((set, k) => { if (set.size) left.push(`${n} ${k} x${set.size}`); }));
@@ -570,6 +576,139 @@ module.exports = async function flytTests({ boot, go, tick, text, bad }) {
     if (r.log.length !== n || r.timers.length || !r.dead) bad("flyt leave " + how, "timers kept running after leaving");
     if (!$(e, "#page").textContent.trim()) bad("flyt leave " + how, "the page is empty after leaving");
     swallow("flyt leave " + how, e);
+  });
+
+  // ---------- the way out of the results: the cross, the Main menu button and Escape all go to the front page ----------
+  for (const how of ["cross", "button", "escape"]) for (const from of ["the start screen", "the front page"]) await section(`leaving the results with the ${how}, run started from ${from}`, async () => {
+    const e = await fresh(from === "the start screen" ? "flyt" : "");
+    const where = `flyt menu ${how} / ${from}`;
+    if (from === "the start screen") { $(e, "#fs-play").click(); await tick(e.w, 8); if (!R(e)) return bad(where, "Play did not start a run"); if (e.w.location.hash !== "#flyt") bad(where, "the run should be on #flyt, it is " + e.w.location.hash); }
+    else await begin(e, { vibe: "flow", sel: [0, 1] });
+    await answer(e, true); key(e, "Escape");
+    if (!$(e, ".fl-res") || R(e).state !== "over") return bad(where, "Escape in a run should show the results first");
+    if (!$(e, "#fl-home") || !$(e, "#fl-menu")) return bad(where, "no way out on the results screen");
+    const r = R(e);
+    if (how === "cross") $(e, "#fl-home").click(); else if (how === "button") $(e, "#fl-menu").click(); else key(e, "Escape");
+    await tick(e.w, 40);
+    clean(e, where);
+    const h = e.w.location.hash; if (h !== "" && h !== "#") bad(where, "should be on the front page, the address is " + h);
+    if ($(e, ".fs")) bad(where, "it went to the Flyt start screen, not the front page");
+    if (!$(e, ".fl-home") || !$(e, "#page").textContent.trim()) bad(where, "the front page is not showing");
+    const n = r.log.length; await tick(e.w, 60);
+    if (!r.dead || r.timers.length || r.log.length !== n) bad(where, "the run was not shut down");
+    swallow(where, e);
+  });
+  // before any card is answered the cross has nothing to show, so it goes back to the start screen
+  await section("the cross before the first answer goes back to the start screen", async () => {
+    const e = await fresh("flyt");
+    $(e, "#fs-play").click(); await tick(e.w, 8);
+    if (!R(e) || R(e).cards !== 0) return bad("flyt first cross", "no run, or it already has answers");
+    $(e, "#fl-x").click(); await tick(e.w, 8);
+    if (!$(e, ".fs") || R(e)) bad("flyt first cross", "should be back on the start screen");
+    clean(e, "flyt first cross");
+    swallow("flyt first cross", e);
+  });
+
+  // ---------- a small set of cards keeps coming: the deck starts over when it runs out ----------
+  for (const [sel, focus] of [[[4], "ikke"], [[3, 6], "ikke"], [[5, 6], "ikke"]]) await section(`a small deck loops: lessons ${sel.join("+")}, ${focus}`, async () => {
+    const e = await fresh("");
+    const where = `flyt loop L${sel.join("")} ${focus}`, size = e.w.FLYTCARDS.count(U(e).core(), sel, focus).total;
+    if (size < F(e).CFG.minCards || size > 20) return bad(where, "expected a deck of 12 to 20 cards, got " + size);
+    const r = await begin(e, { vibe: "calm", sel, focus, seed: 5 });
+    let prev = null, n = 0;
+    for (let i = 0; i < size * 4 + 5; i++) {
+      const run = R(e); if (!run || run.state === "over") break;
+      if (!(await answer(e, true))) break;
+      n++; if (prev && run.log.length && r.card && r.card.base === prev) bad(where, "the same sentence came twice in a row at card " + i);
+      prev = r.card ? r.card.base : null;
+    }
+    if (!R(e) || R(e).state === "over" || R(e).reason === "empty") bad(where, `the run ended after ${n} cards, but a deck of ${size} cards should go round again and again`);
+    if (n < size * 4) bad(where, `only ${n} of ${size * 4} cards were played`);
+    U(e).stop(); swallow(where, e);
+  });
+
+  // ---------- Frøya on her log: her own pictures (cat-body.png and log.png) are used when they are there ----------
+  await section("Frøya's pictures: a made log without them, her own with them, and a mood still changes her face", async () => {
+    const e = await fresh("");
+    const A = U(e).ART, froya = () => $(e, "#fl-froya");
+    // nothing there: a log made in CSS, her head over it
+    await begin(e, { vibe: "calm", sel: [0, 1] });
+    if (!$(e, ".fl-froya .fl-log") || $(e, ".fl-body") || $(e, ".fl-logimg") || froya().classList.contains("has-body")) bad("flyt art", "without pictures there should be the made log and no body");
+    if (!$(e, "#fl-cat img")) bad("flyt art", "no head");
+    // both pictures
+    A.body = { w: 64, h: 80 }; A.log = { w: 96, h: 24 };
+    await begin(e, { vibe: "calm", sel: [0, 1] });
+    const f = froya(), seat = $(e, ".fl-seat");
+    if (!f.classList.contains("has-body") || $(e, ".fl-log") || !$(e, ".fl-logimg")) bad("flyt art", "with both pictures there should be a body and a log picture, and no made log");
+    if (!seat || $(e, ".fl-body").getAttribute("src") !== "cat-body.png" || $(e, ".fl-logimg").getAttribute("src") !== "log.png") bad("flyt art", "the picture files are wrong");
+    if (!seat.contains($(e, ".fl-body")) || !seat.contains($(e, "#fl-cat")) || seat.querySelector(".fl-body").compareDocumentPosition($(e, "#fl-cat")) !== 4) bad("flyt art", "the head must come after the body inside the seat, so it is on top");
+    if ($(e, "#fl-cat").querySelector(".fl-body")) bad("flyt art", "the body picture must not be inside the head (the mood changes the first picture in there)");
+    const st = f.getAttribute("style") || "";
+    if (!/--bw:\s*64/.test(st) || !/--bh:\s*80/.test(st) || !/--hx:\s*8\b/.test(st) || !/--lw:\s*96/.test(st) || !/--lh:\s*24/.test(st)) bad("flyt art", "the picture sizes were not handed to the stylesheet: " + st);
+    if (!/^[12]$/.test(f.style.getPropertyValue("--u"))) bad("flyt art", "no scale was chosen: " + f.style.getPropertyValue("--u"));
+    await answer(e, true);
+    if (R(e).mood !== "happy" || !/cat-happy\.png/.test($(e, "#fl-cat img").getAttribute("src")) || $(e, ".fl-body").getAttribute("src") !== "cat-body.png") bad("flyt art", "a right answer should change her face, and only her face");
+    // a body but no log: the made log stays; a log but no body: the head peeks over her log picture
+    A.log = null; await begin(e, { vibe: "calm", sel: [0, 1] });
+    if (!froya().classList.contains("has-body") || !$(e, ".fl-log") || $(e, ".fl-logimg")) bad("flyt art", "a body with no log picture should sit on the made log");
+    A.body = null; A.log = { w: 96, h: 24 }; await begin(e, { vibe: "calm", sel: [0, 1] });
+    if (froya().classList.contains("has-body") || $(e, ".fl-body") || !$(e, ".fl-logimg") || $(e, ".fl-log")) bad("flyt art", "a log picture with no body should hold her head");
+    A.log = null; U(e).stop(); swallow("flyt art", e);
+  });
+  await section("Frøya's pictures: how big she is drawn, and the river makes room", async () => {
+    const e = await fresh(""), sc = U(e).artScale;
+    const roomy = sc({ bodyH: 80, logH: 24, riv0: 112, room: 420, card: 150 });
+    if (roomy.u !== 2 || roomy.riv !== (80 + 24 - 4) * 2 + 14) bad("flyt art scale", "with room she should be drawn at 2, in a river of " + ((80 + 24 - 4) * 2 + 14) + ": " + JSON.stringify(roomy));
+    const edge = sc({ bodyH: 80, logH: 24, riv0: 112, room: 150 + 24 + (214 - 112), card: 150 });
+    if (edge.u !== 2) bad("flyt art scale", "exactly enough room is enough: " + JSON.stringify(edge));
+    const tight = sc({ bodyH: 80, logH: 24, riv0: 112, room: 150 + 24 + (214 - 112) - 1, card: 150 });
+    if (tight.u !== 1 || tight.riv !== 114) bad("flyt art scale", "one pixel short of room she should drop to 1: " + JSON.stringify(tight));
+    const small = sc({ bodyH: 48, logH: 4, riv0: 112, room: 100, card: 150 });
+    if (small.u !== 1 || small.riv !== 112) bad("flyt art scale", "the river is never made smaller than usual: " + JSON.stringify(small));
+    // the same thing in a run: the room is read from the stage, and changes when the window does
+    const A = U(e).ART; A.body = { w: 64, h: 80 }; A.log = { w: 96, h: 24 };
+    const r = await begin(e, { vibe: "flow", sel: [0, 1] });
+    const stage = $(e, "#fl-stage"), f = $(e, "#fl-froya"), root = $(e, "#flyt");
+    const size = h => { Object.defineProperty(stage, "clientHeight", { configurable: true, value: h }); e.w.dispatchEvent(new e.w.Event("resize")); };
+    size(520);
+    if (f.style.getPropertyValue("--u") !== "2" || root.style.getPropertyValue("--riv") !== "214px") bad("flyt art scale", `a roomy screen: --u ${f.style.getPropertyValue("--u")}, --riv ${root.style.getPropertyValue("--riv")}`);
+    size(200);
+    if (f.style.getPropertyValue("--u") !== "1" || root.style.getPropertyValue("--riv") !== "114px") bad("flyt art scale", `a short screen: --u ${f.style.getPropertyValue("--u")}, --riv ${root.style.getPropertyValue("--riv")}`);
+    // after the run, the resize listener is gone and a later resize does nothing
+    U(e).stop(); size(520);
+    if (r.el.style.getPropertyValue("--riv") !== "114px") bad("flyt art scale", "a stopped run still followed the window");
+    A.body = null; A.log = null; swallow("flyt art scale", e);
+  });
+  await section("Frøya's pictures are looked for once, and only sensible sizes are used", async () => {
+    const e = await boot("", {});
+    const made = []; class Fake { constructor() { made.push(this); } set src(v) { this._src = v; } get src() { return this._src; } }
+    e.w.Image = Fake;
+    const warned = []; const was = e.w.console.warn; e.w.console.warn = m => warned.push(m);
+    F(e).CFG.fast = true;
+    await go(e, "flyt");
+    if (made.map(i => i.src).join() !== "cat-body.png,log.png") bad("flyt art probe", "the start screen should look for cat-body.png and log.png, it asked for " + made.map(i => i.src).join());
+    await go(e, "flyt-3"); await go(e, "flyt");
+    if (made.length !== 2) bad("flyt art probe", "the pictures should be looked for once, not " + made.length / 2 + " times");
+    const A = U(e).ART, load = (i, w, h) => { i.naturalWidth = w; i.naturalHeight = h; i.onload(); };
+    load(made[0], 300, 300); load(made[1], 2, 2);
+    if (A.body || A.log) bad("flyt art probe", "pictures of a silly size must not be used: " + JSON.stringify([A.body, A.log]));
+    if (warned.length !== 2 || !/cat-body\.png is 300 by 300/.test(warned[0])) bad("flyt art probe", "a picture that cannot be used should say why in the console: " + warned.join(" | "));
+    // each limit on its own: one side too big or too small is enough to be turned down
+    for (const [w, h, name] of [[200, 80, "body too wide"], [64, 200, "body too tall"], [40, 80, "body too narrow"], [64, 40, "body too short"]]) {
+      load(made[0], w, h); if (A.body) { bad("flyt art probe", name + " (" + w + " by " + h + ") was used"); A.body = null; }
+    }
+    for (const [w, h, name] of [[300, 24, "log too wide"], [96, 100, "log too tall"], [4, 24, "log too narrow"], [96, 2, "log too short"]]) {
+      load(made[1], w, h); if (A.log) { bad("flyt art probe", name + " (" + w + " by " + h + ") was used"); A.log = null; }
+    }
+    for (const [w, h, name] of [[48, 48, "the smallest body"], [160, 160, "the biggest body"]]) {
+      load(made[0], w, h); if (!A.body) bad("flyt art probe", name + " (" + w + " by " + h + ") was turned down"); A.body = null;
+    }
+    for (const [w, h, name] of [[8, 4, "the smallest log"], [240, 80, "the biggest log"]]) {
+      load(made[1], w, h); if (!A.log) bad("flyt art probe", name + " (" + w + " by " + h + ") was turned down"); A.log = null;
+    }
+    load(made[0], 64, 80); load(made[1], 96, 24);
+    if (!A.body || A.body.w !== 64 || A.body.h !== 80 || !A.log || A.log.w !== 96 || A.log.h !== 24) bad("flyt art probe", "good pictures were not taken: " + JSON.stringify([A.body, A.log]));
+    e.w.console.warn = was; swallow("flyt art probe", e);
   });
 
   // ---------- Reset progress wipes Flyt's scores and choices, but not the sound setting ----------

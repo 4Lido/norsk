@@ -122,6 +122,74 @@ for (const sel of [[0], [2], [5], [0, 1, 2, 3, 4, 5, 6, 7, 8]]) {
   let found = -1; for (let i = 0; i < 12; i++) { const x = d.next(); if (x.seed === c.seed) { found = i; break; } }
   if (found < 0 || found > 8) bad("deck again", "a missed card did not return within 8 cards (" + found + ")");
 }
+// ---- the dealer: a run never runs dry, however small the set of cards is, and it keeps moving
+{
+  const MIN = 12;                                              // the least the app lets anyone start with (CFG.minCards in flyt.js)
+  const gapOf = seeds => Math.min(8, Math.floor(new Set(seeds.map(x => x.base)).size / 2));
+  // `fake` makes a card of any seed at no cost, so every set of lessons and every focus can be dealt for several rounds
+  const check = (where, seeds, makeCard, n, missEvery) => {
+    const d = FC.dealer(seeds, makeCard, {}), gap = gapOf(seeds), at = [], pending = new Map(), seen = new Set();
+    for (let i = 0; i < n; i++) {
+      const c = d.next();
+      if (!c) return bad(where, `ran dry after ${i} of ${n} cards`);
+      if (pending.has(c.seed)) {                                 // a missed card is meant to come back soon, sooner than its sentence otherwise could
+        const back = i - pending.get(c.seed); pending.delete(c.seed);
+        if (back < 2 || back > 16) { bad(where, `a missed card came back after ${back - 1} other cards (a few is right)`); return; }
+      } else for (let k = 1; k <= gap && i - k >= 0; k++) if (at[i - k] === c.base) { bad(where, `the same sentence came again after only ${k - 1} other cards (it needs ${gap})`); return; }
+      at.push(c.base); seen.add(c.seed);
+      if (missEvery && i % missEvery === 0 && i < n - 20) { d.again(c); pending.set(c.seed, i); }
+    }
+    if (!missEvery && seeds.length * 2 <= n && seen.size < seeds.length) bad(where, `only ${seen.size} of ${seeds.length} cards came up in ${n} draws`);
+    if (pending.size) bad(where, "a missed card never came back");
+  };
+  let decks = 0, small = [];
+  for (let mask = 1; mask < 512; mask++) {
+    const sel = []; for (let n = 0; n <= 8; n++) if (mask & (1 << n)) sel.push(n);
+    ["mix", "order", "ikke", "meaning"].forEach(focus => {
+      const seeds = FC.seedsFor(core, sel, focus); if (seeds.length < MIN) return;
+      decks++;
+      const where = `dealer L${sel.join("")} ${focus}`, fake = x => ({ seed: x, base: x.base });
+      check(where, seeds, fake, seeds.length * 3, 0);
+      check(where + " with misses", seeds, fake, Math.max(60, seeds.length * 2), 4);
+      if (new Set(seeds.map(x => x.base)).size <= 16) small.push({ sel, focus, seeds });
+    });
+  }
+  if (decks < 1900) bad("dealer", "only " + decks + " sets of lessons could be started, expected about 2000");
+  // the same, with the real cards, for the sets that have the fewest sentences (these are the ones that used to run dry)
+  if (small.length < 60) bad("dealer", "expected a good number of very small sets, found " + small.length);
+  small.forEach(x => check(`dealer (real cards) L${x.sel.join("")} ${x.focus}`, x.seeds, s => FC.make(core, s), Math.max(48, x.seeds.length * 3), 5));
+  // when only a few seeds can be made into cards at all, the dealer still deals them, however lately their sentence came
+  {
+    const all = FC.seedsFor(core, [2, 3], "mix"), only = all[0], d = FC.dealer(all, x => (x === only ? { seed: x, base: x.base } : null), {});
+    for (let i = 0; i < 20; i++) if (!d.next()) { bad("dealer one card", "ran dry after " + i + " cards although one seed could still be made"); break; }
+    const none = FC.dealer(all, () => null, {});
+    if (none.next() !== null) bad("dealer one card", "dealt a card when none could be made");
+  }
+  // sentences that cannot be made into a card at all are passed over, and the spacing of the others still holds
+  {
+    const all = FC.seedsFor(core, [0, 1, 2, 3, 4, 5, 6, 7, 8], "mix"), bases = Array.from(new Set(all.map(x => x.base)));
+    const dead = new Set(bases.filter((b, i) => i % 2 === 0)), alive = all.filter(x => !dead.has(x.base));
+    check("dealer (half the sentences give no card)", all, x => (dead.has(x.base) ? null : { seed: x, base: x.base }), alive.length * 2, 0);
+  }
+  // a missed card comes back after a few cards even when the round is about to end (the next round is started first)
+  [[0, 1, 2, 3, 4, 5, 6, 7, 8], [2, 3], [5], [1, 2, 3, 4]].forEach(sel => {
+    const seeds = FC.seedsFor(core, sel, "mix");
+    for (let trial = 0; trial < 12; trial++) {
+      const d = FC.dealer(seeds, s => ({ seed: s, base: s.base }), {});
+      let c, n = 0; do { c = d.next(); n++; } while (d.peek() > 1 && n < seeds.length * 4);
+      if (d.peek() > 1) { bad("dealer again (round end)", "the round never came near its end"); return; }
+      d.again(c);
+      let back = -1; for (let i = 0; i < 24; i++) if (d.next().seed === c.seed) { back = i; break; }
+      if (back < 2 || back > 12) { bad("dealer again (round end)", `L${sel.join("")}: a card missed near the end of a round came back after ${back} other cards (a few is right)`); return; }
+    }
+  });
+  // a card missed on the very last card of a round does not come straight back
+  const seeds = FC.seedsFor(core, [4], "ikke"), d = FC.dealer(seeds, s => ({ seed: s, base: s.base }), {});
+  let c; for (let i = 0; i < seeds.length; i++) c = d.next();
+  d.again(c); const nx = d.next();
+  if (!nx || nx.seed === c.seed) bad("dealer again", "a card missed at the end of a round came straight back");
+  console.log(`dealer: ${decks} sets of lessons and focus dealt for three rounds, ${small.length} of them with the real cards`);
+}
 // each focus must only give its own kind of card
 {
   const all = [0, 1, 2, 3, 4, 5, 6, 7, 8];

@@ -119,13 +119,20 @@ body.flyt .top,body.flyt .tabbar,body.flyt main.wrap{display:none}
 .fl-river{flex:none;height:var(--riv);position:relative}
 .fl-river::before{content:"";position:absolute;left:50%;bottom:0;width:250px;height:30px;margin-left:-125px;border-radius:50%;border:1px solid rgba(180,200,230,.2);animation:fl-ripple 3.2s ease-out infinite}
 @keyframes fl-ripple{from{transform:scale(.7);opacity:.9}to{transform:scale(1.25);opacity:0}}
-.fl-froya{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;animation:fl-bob 3.4s ease-in-out infinite}
+/* Frøya on her log. --u is how many screen pixels each drawn pixel gets (2, or 1 on a very short screen). Her head is 48 drawn pixels across.
+   Without her own pictures the head peeks over a log made here; with cat-body.png and log.png (see the README) the body and the log are those pictures. */
+.fl-froya{--u:2;--seat:4;position:absolute;left:50%;bottom:8px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;animation:fl-bob 3.4s ease-in-out infinite}
 @keyframes fl-bob{0%,100%{transform:translateX(-50%) translateY(0) rotate(-.8deg)}50%{transform:translateX(-50%) translateY(-4px) rotate(.8deg)}}
-.fl-cat{display:block;line-height:0;margin-bottom:-12px;position:relative;z-index:2}
-.fl-cat img{height:96px;width:auto;display:block;image-rendering:pixelated}
-.fl-log{position:relative;width:158px;height:24px;border-radius:12px;background:linear-gradient(#5b4d3f,#2e2721 72%);box-shadow:inset 0 2px 0 rgba(255,255,255,.1),0 8px 16px rgba(0,0,0,.45)}
+.fl-seat{display:block;position:relative;z-index:2;line-height:0;margin-bottom:calc(var(--seat) * var(--u) * -1px)}
+.fl-cat{display:block;line-height:0;position:relative}
+.fl-cat img{display:block;width:calc(48px * var(--u))!important;height:calc(48px * var(--u))!important;image-rendering:pixelated}
+.fl-log{position:relative;z-index:3;width:158px;height:24px;border-radius:12px;background:linear-gradient(#5b4d3f,#2e2721 72%);box-shadow:inset 0 2px 0 rgba(255,255,255,.1),0 -3px 5px rgba(0,0,0,.35),0 8px 16px rgba(0,0,0,.45)}
 .fl-log::before,.fl-log::after{content:"";position:absolute;top:2px;bottom:2px;width:20px;border-radius:50%;background:radial-gradient(circle,#78664f 0 26%,#4b3e31 28% 58%,#3a3027 60%)}
 .fl-log::before{left:-4px}.fl-log::after{right:-4px}
+.fl-logimg{display:block;position:relative;z-index:3;width:calc(var(--lw) * var(--u) * 1px);height:auto;image-rendering:pixelated}
+.fl-froya.has-body .fl-seat{z-index:4;width:calc(var(--bw) * var(--u) * 1px);height:calc(var(--bh) * var(--u) * 1px)}
+.fl-body{position:absolute;left:0;top:0;width:100%;height:100%;image-rendering:pixelated}
+.fl-froya.has-body .fl-cat{position:absolute;top:0;left:calc(var(--hx) * var(--u) * 1px)}
 
 .fl-pads{flex:none;height:calc(var(--pads) + var(--safe-b));padding-bottom:calc(var(--safe-b) + 12px);display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .fl-pad{position:relative;display:flex;align-items:center;justify-content:center;text-align:center;padding:14px 12px;border:1px solid rgba(180,194,220,.28);border-radius:16px;background:rgba(14,18,26,.82);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:var(--text);cursor:pointer;touch-action:manipulation;transition:background .12s,border-color .12s,transform .08s}
@@ -157,7 +164,9 @@ body.flyt .top,body.flyt .tabbar,body.flyt main.wrap{display:none}
 
 /* ---------- the end of a run ---------- */
 .fl.over .fl-ui{overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch}
-.fl-res{margin:auto 0;padding:18px 2px calc(26px + var(--safe-b));text-align:center;outline:none}
+.fl-ui .fl-res-hud{position:sticky;top:env(safe-area-inset-top,0px);z-index:4;height:0;align-items:flex-start;pointer-events:none}   /* the cross sits where the cross of the game sat, takes no room, and stays put while the results scroll */
+.fl-res-hud .fl-btn{pointer-events:auto;margin-top:7px}
+.fl-res{margin:auto 0;padding:6px 2px calc(26px + var(--safe-b));text-align:center;outline:none}
 .fl-res-cat{display:block;height:96px;line-height:0;margin-bottom:6px}
 .fl-res-cat img{height:96px;width:auto;image-rendering:pixelated}
 .fl-res-h{font:600 40px/1.1 var(--serif);margin:6px 0 4px}
@@ -179,15 +188,19 @@ body.flyt .top,body.flyt .tabbar,body.flyt main.wrap{display:none}
 .fl-miss li span b{display:inline;font:600 inherit/inherit var(--ui);color:#fff}
 .fl-miss p{margin:8px 0 0;font-size:13.5px}
 .fl-clean{margin:18px 0 0;color:var(--ok)}
+.fl-more{margin:12px 0 0}
+.fl-link{padding:8px 10px;border:0;background:none;color:var(--ice);font:inherit;font-size:15px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.fl-link:hover{color:#fff}
 .fl-res-act{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:20px}
-.fl.fl-long .fl-res-act{position:sticky;bottom:0;z-index:3;margin:20px -2px 0;padding:14px 2px calc(12px + var(--safe-b));background:linear-gradient(180deg,rgba(7,12,22,0),rgba(7,12,22,.94) 30%)}   /* only when the results need scrolling, so the buttons never slide out of reach */
+.fl.fl-long .fl-res{padding-bottom:calc(10px + var(--safe-b))}
+.fl.fl-long .fl-res-act{position:sticky;bottom:calc(10px + var(--safe-b));z-index:3;margin:18px 0 0;padding:10px;border:1px solid rgba(180,194,220,.2);border-radius:16px;background:rgba(9,13,21,.88);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}   /* only when the results need scrolling: the buttons float at the bottom, so they are never out of reach */
 .fl-res-act .btn{width:100%;padding-left:10px;padding-right:10px}
 .fl-res-act #fl-again{grid-column:1/-1}
 
 /* ---------- other sizes ---------- */
 @media (min-width:560px){.fl-res-act{grid-template-columns:repeat(3,auto);justify-content:center}.fl-res-act .btn{width:auto;padding-left:22px;padding-right:22px}.fl-res-act #fl-again{grid-column:auto}}
 @media (max-height:700px){.fl-banner b{font-size:30px}.fl-banner small{font-size:13px;margin-top:2px}.fl{--pads:118px;--riv:104px}.fl-card{min-height:132px;padding:16px 20px 18px}.fl-card.s1 .p{font-size:34px}.fl-card.s2 .p{font-size:27px}.fl-card.s3 .p{font-size:22px}}
-@media (max-height:560px){.fl{--pads:96px;--riv:68px;--note:56px}.fl[data-vibe=calm]{--note:104px}.fl-cat img{height:48px!important}.fl-hud{height:48px}.fl-btn{width:38px;height:38px}.fl-card{min-height:96px;padding:12px 18px}.fl-card .p{font-size:24px!important}.fl-pad .t{font-size:15px!important}.fl-res-cat,.fl-res-cat img{height:48px}.fl-res-h{font-size:30px}.fl-res-score b{font-size:44px}}
+@media (max-height:560px){.fl{--pads:96px;--riv:68px;--note:56px}.fl[data-vibe=calm]{--note:104px}.fl-froya{--u:1}.fl-hud{height:48px}.fl-btn{width:38px;height:38px}.fl-card{min-height:96px;padding:12px 18px}.fl-card .p{font-size:24px!important}.fl-pad .t{font-size:15px!important}.fl-res-cat,.fl-res-cat img{height:48px}.fl-res-h{font-size:30px}.fl-res-score b{font-size:44px}}
 @media (min-width:760px) and (min-height:760px){.fl-card{width:480px;min-height:190px}.fl-card.s1 .p{font-size:46px}.fl-card.s2 .p{font-size:36px}.fl-card.s3 .p{font-size:28px}.fl-pad .t{font-size:22px}.fl-pad.s2 .t{font-size:19px}.fl-pad.s3 .t{font-size:16px}}
 @media (prefers-reduced-motion:reduce){.fl-froya,.fl-aurora i,.fl-card.gold::after,.fl-river::before{animation:none}}
 html.calm .fl-pop,html.calm .fl-burst{display:none}
