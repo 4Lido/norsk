@@ -172,6 +172,8 @@ async function driveSlips(env, slips, onWrong, onStep) {
   };
   // Frøya's secret fight only (about 15 seconds):  ONLY=froya node tools/sim.js
   if (process.env.ONLY === "froya") { await require("./froya-tests")({ boot, go, tick, text, bad, drive }); report(); }
+  // Flyt only (about 30 seconds):  ONLY=flyt node tools/sim.js
+  if (process.env.ONLY === "flyt") { await require("./flyt-tests")({ boot, go, tick, text, bad, drive }); report(); }
 
   // ---- home
   let t = text(env.d.getElementById("page"));
@@ -608,6 +610,9 @@ async function driveSlips(env, slips, onWrong, onStep) {
 
   // ---- Frøya's secret fight
   await require("./froya-tests")({ boot, go, tick, text, bad, drive });
+
+  // ---- Flyt
+  await require("./flyt-tests")({ boot, go, tick, text, bad, drive });
 
   // ---- reset, fresh storage compat: old keys only
   await resetViaSettings(env);

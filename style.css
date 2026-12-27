@@ -47,7 +47,7 @@ main.wrap{padding-top:36px;padding-bottom:80px}
   .nav{display:none}
   main.wrap{padding-top:24px;padding-bottom:calc(96px + var(--safe-b))}
   html{scroll-padding-bottom:calc(84px + var(--safe-b))}
-  .tabbar{display:grid;grid-template-columns:repeat(4,1fr);position:fixed;left:0;right:0;bottom:0;z-index:30;background:rgba(16,17,20,.96);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-top:1px solid var(--line);padding-bottom:var(--safe-b)}
+  .tabbar{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:0;right:0;bottom:0;z-index:30;background:rgba(16,17,20,.96);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-top:1px solid var(--line);padding-bottom:var(--safe-b)}
   .tabbar a{display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 0 8px;text-decoration:none;color:var(--mute);font-size:11.5px;font-weight:500;position:relative}
   .tabbar svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
   .tabbar a[aria-current=page]{color:var(--text)}

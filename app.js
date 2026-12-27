@@ -55,7 +55,7 @@
   const applyOpts = () => document.documentElement.classList.toggle("calm", opt("calm"));
   const setOpt = (k, on) => { if (on) store.set("opt-" + k, 1); else store.del("opt-" + k); applyOpts(); };
   applyOpts();
-  const PROGRESS_KEYS = /^(best|boss|done|part|mistakes|tipseen|trial)/;
+  const PROGRESS_KEYS = /^(best|boss|done|part|mistakes|tipseen|trial|flyt)/;
   const resetProgress = () => store.keys().filter(k => PROGRESS_KEYS.test(k)).forEach(store.del);
   const mix = a => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
   const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -193,6 +193,7 @@
     }).join("");
     const ios = /iphone|ipad/i.test(navigator.userAgent) && !navigator.standalone && !store.num("tipseen");
     render(`<div class="hero"><h1>Learn Norwegian.</h1><p>Nine lessons, all open. Take your time, and read the notes.</p></div>${cont}
+      <a class="fl-home" href="#flyt"><svg viewBox="0 0 40 24" aria-hidden="true"><path d="M2 5q4.5-4 9 0t9 0 9 0 9 0"/><path d="M2 12q4.5-4 9 0t9 0 9 0 9 0"/><path d="M2 19q4.5-4 9 0t9 0 9 0 9 0"/></svg><span><b>Flyt</b><span class="d">No typing. Pick the right answer, keep a streak, and let the river carry you.</span></span><span class="go">›</span></a>
       <ol class="toc" style="padding:0">${rows}</ol>
       ${ios ? `<div class="tip"><b>Add NORSK to your Home Screen.</b> In Safari, tap the Share button, then Add to Home Screen. It opens like an app.<br><button class="btn ghost small" id="tipx">Got it</button></div>` : ""}
       <div class="foot">Your progress is saved on this device only.</div>`);
@@ -217,6 +218,7 @@
       <div class="playgrid">
         <a class="pcard" href="#lesson-${n}-boss"><span class="ico">${pic("troll", "idle", 48)}</span><span><b>Boss fight${store.num("boss" + n) ? " ⚔️" : ""}</b><span>Tore the Troll wants to stop you learning. Frøya is on your side. You have 3 hearts.</span></span></a>
         <a class="pcard" href="#lesson-${n}-tiles"><span class="ico"><span class="mini-tiles"><i>jeg</i><i>er</i></span></span><span><b>Word tiles${done(n, "tiles") ? " ✓" : ""}</b><span>Tap words to build the sentence. No typing.</span></span></a>
+        <a class="pcard wide" href="#flyt-${n}"><span class="ico"><svg class="flyt-ico" viewBox="0 0 40 24" aria-hidden="true"><path d="M2 5q4.5-4 9 0t9 0 9 0 9 0"/><path d="M2 12q4.5-4 9 0t9 0 9 0 9 0"/><path d="M2 19q4.5-4 9 0t9 0 9 0 9 0"/></svg></span><span><b>Flyt</b><span>Two answers, one is right. Swipe or tap, keep a streak. No typing.</span></span></a>
       </div>${trialCard(n)}`);
   }
   routes.push([/^lesson-(\d)$/, m => lessonPage(Number(m[1])), "lessons"]);

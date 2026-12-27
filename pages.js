@@ -24,6 +24,7 @@
     render(`<div class="page-h"><h1>Review</h1><p>Go back over what you missed, or mix everything together.</p></div>
       <ul class="hub">
         <li><a href="#review-mistakes"><b>Review my mistakes</b><span>${m ? `${m} saved. Answer them right to clear them.` : "Nothing saved yet. Wrong answers show up here."}</span><span class="go">›</span></a></li>
+        <li><a href="#flyt"><b>Flyt</b><span>A fast game with no typing. Wrong answers are saved here.</span><span class="go">›</span></a></li>
         <li><a href="#review-mixed"><b>Mixed review</b><span>20 questions from every lesson, in random order.</span><span class="go">›</span></a></li>
         <li><a href="#vocab-quiz"><b>Vocabulary quiz</b><span>Type the Norwegian or the English for 15 words.</span><span class="go">›</span></a></li>
         <li><a href="#vocab-match"><b>Match game</b><span>Pair Norwegian words with their English meanings.</span><span class="go">›</span></a></li>
