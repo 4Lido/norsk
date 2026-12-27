@@ -86,6 +86,26 @@ lessons.forEach((L, n) => {
     const list = [...unknown.entries()].map(([t, qs]) => `${t} (${qs[0]})`);
     bad(n, `words not yet taught: ${list.join("; ")}`);
   }
+  // part by part: a "Translate to English" or "Fix the sentence" prompt shows Norwegian cold, so it must not
+  // contain a word that is new in this lesson and only taught by a LATER part (the Lesson 2 "han vil ikke sove" slip)
+  if (n >= 1) {
+    const noteToks = L.learn.map(p => new Set(toks(p.x.replace(/<[^>]+>/g, " "))));
+    const textOf = q => [q.q, q.h || "", ...(Array.isArray(q.a) ? q.a : [])].filter(s => typeof s === "string");
+    L.learn.forEach((p, i) => {
+      const later = new Set(), seen = new Set();
+      for (let j = i + 1; j < L.learn.length; j++) noteToks[j].forEach(t => later.add(t));
+      for (let j = 0; j <= i; j++) noteToks[j].forEach(t => seen.add(t));
+      for (let j = 0; j < i; j++) L.learn[j].qs.forEach(q => textOf(q).forEach(s => toks(s).forEach(t => seen.add(t))));
+      p.qs.forEach(q => {
+        const m = typeof q.q === "string" && q.q.match(/^(?:Translate to English|Fix the sentence): (.*)$/);
+        if (m) {
+          const early = [...new Set(toks(m[1]))].filter(t => known.get(t) === n && !seen.has(t) && later.has(t));
+          if (early.length) bad(n, `part ${i + 1} (${p.t}) shows "${early.join(", ")}" before the part that teaches it: ${q.q}`);
+        }
+        textOf(q).forEach(s => toks(s).forEach(t => seen.add(t)));
+      });
+    });
+  }
   // notes: bold Norwegian words should be known too (informational)
   if (n >= 4) {
     const nu = new Set();
