@@ -6,7 +6,7 @@
   const P = [
     ["Bilen er ny.", "The car is new."],
     ["Huset er stort.", "The house is big."],
-    ["Hundene er snille.", "The dogs are kind."],
+    ["Hundene er snille.", "The dogs are kind.|The dogs are nice."],
     ["Katten min er liten.", "My cat is small."],
     ["Jeg har en stor, svart hund.", "I have a big black dog.|I have a big, black dog."],
     ["Vi bor i et lite hus.", "We live in a small house.|We are living in a small house.|We live in a little house."],
@@ -20,7 +20,7 @@
     ["Faren hans har en stor bil.", "His father has a big car."],
     ["Huset vårt er gammelt.", "Our house is old."],
     ["Vennene mine bor i Oslo.", "My friends live in Oslo.|My friends are living in Oslo."],
-    ["Hunden deres er veldig snill.", "Their dog is very kind.|Your dog is very kind."],
+    ["Hunden deres er veldig snill.", "Their dog is very kind.|Your dog is very kind.|Their dog is very nice.|Your dog is very nice."],
     ["Jeg ser den lille katten.", "I see the small cat.|I see the little cat."],
     ["Elgen er veldig stor.", "The moose is very big."],
     ["Katten hennes er grå.", "Her cat is grey.|Her cat is gray."],
@@ -95,7 +95,7 @@
          [F + "Huset er ___. (ny)", "nytt", "", "Et-word: ny becomes nytt."], [F + "Hundene er ___. (snill)", "snille"], [F + "Eplet er ___. (rød)", "rødt"], [F + "Bordet er ___. (gammel)", "gammelt"],
          [F + "Husene er ___. (gammel)", "gamle", "", "In the plural the e before l drops: gamle."], [F + "Huset er ___. (grønn)", "grønt", "", "nn becomes nt."], [F + "Vi er ___. (trøtt)", "trøtte"], [F + "Boka er ___. (billig)", "billig"],
          [F + "Huset er ___. (liten)", "lite", "", "liten is irregular: lite with et-words."], [F + "Barna er ___. (liten)", "små", "", "liten is irregular: små in the plural."],
-         [N + "The house is big.", "huset er stort"], [N + "The apples are red.", "eplene er røde"], [N + "The books are cheap.", "bøkene er billige"], [E + "Bordet er dyrt", "the table is expensive"], [E + "Barna er snille", "the children are kind"]]),
+         [N + "The house is big.", "huset er stort"], [N + "The apples are red.", "eplene er røde"], [N + "The books are cheap.", "bøkene er billige"], [E + "Bordet er dyrt", "the table is expensive"], [E + "Barna er snille", "the children are kind|the children are nice"]]),
 
       part("Adjectives before the noun",
         "<p>Adjectives go before the noun, as in English, and they still agree:</p>" +

@@ -34,6 +34,9 @@ window.NAMES.forEach(n => learn(n, 0));
 const presentForms = new Set(window.VOCAB.filter(e => e.t === "v").flatMap(e => e.forms).filter(f => !/^\(/.test(f)));
 ["er", "har"].forEach(f => presentForms.add(f));
 
+// ---- Norwegian words with two equally good English meanings: [pattern for the Norwegian word, the English words]
+const TWINS = [{ no: /^snill(e|t)?$/, en: ["kind", "nice"] }];
+
 // ---- per lesson checks
 const prompts = new Map();
 let total = 0;
@@ -65,6 +68,15 @@ lessons.forEach((L, n) => {
     if (/^Translate to English: /.test(q.q)) toks(q.q.replace("Translate to English: ", "")).forEach(t => check(t, q));
     else if (!q.o) q.a.forEach(a => toks(a).forEach(t => check(t, q)));
     else q.o.forEach(a => /[æøå]|^[a-zA-Z]+$/.test(a) && !/[A-Z][a-z]+ [a-z]+ [a-z]+ [a-z]+/.test(a) && 0);
+    // English words that are equally right for one Norwegian word: a "Translate to English" question that
+    // accepts one of them must accept the others ("Han er snill" is "He is kind" and also "He is nice")
+    if (/^Translate to English: /.test(q.q)) {
+      const nor = toks(q.q.replace("Translate to English: ", ""));
+      for (const tw of TWINS) if (nor.some(w => tw.no.test(w)))
+        for (const x of tw.en) for (const y of tw.en)
+          if (x !== y && q.a.some(a => new RegExp("\\b" + x + "\\b").test(a)) && !q.a.some(a => new RegExp("\\b" + y + "\\b").test(a)))
+            bad(n, `accepts "${x}" but not "${y}": ${q.q}`);
+    }
     // grammar patterns in Norwegian answers
     if (!/^Translate to English: /.test(q.q) && !q.o) {
       const fix = q.q.match(/^Fix the sentence: (.*)$/);
